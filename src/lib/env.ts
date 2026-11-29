@@ -1,0 +1,38 @@
+import "server-only";
+import { z } from "zod";
+
+/**
+ * Single source of truth for environment variables. Only variable names are
+ * reported in errors — never values, so secrets never reach logs or the UI.
+ */
+const EnvSchema = z.object({
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: z.string().min(1),
+  CLERK_SECRET_KEY: z.string().min(1),
+  CLERK_WEBHOOK_SECRET: z.string().min(1),
+  DATABASE_URL: z
+    .string()
+    .min(1)
+    .refine((value) => value.startsWith("postgres://"), {
+      message: "DATABASE_URL must be a postgres:// connection string",
+    }),
+  NEXT_PUBLIC_CLERK_SIGN_IN_URL: z.string().startsWith("/"),
+  NEXT_PUBLIC_CLERK_SIGN_UP_URL: z.string().startsWith("/"),
+  NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL: z.string().startsWith("/"),
+  NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL: z.string().startsWith("/"),
+});
+
+export type Env = z.infer<typeof EnvSchema>;
+
+function parseEnv(): Env {
+  const parsed = EnvSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const names = parsed.error.issues.map((issue) => issue.path.join("."));
+    throw new Error(
+      `MEOW LEARNERS: invalid environment. Missing or invalid variables: ${names.join(", ")}. ` +
+        `Copy .env.example to .env.local and provide real values.`,
+    );
+  }
+  return parsed.data;
+}
+
+export const env = parseEnv();
