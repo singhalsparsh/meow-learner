@@ -166,7 +166,6 @@ export function TutorPane({ question }: { question: Question }) {
   };
 
   const handledSelectionRef = useRef<string | null>(null);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!tutorSelection || handledSelectionRef.current === tutorSelection) return;
     handledSelectionRef.current = tutorSelection;
