@@ -85,6 +85,17 @@ export function TutorPane({ question }: { question: Question }) {
   const codeExcerpt = snapshot.source.split("\n").slice(0, 40).join("\n");
 
   const respondWithModel = async (text: string) => {
+    const codeAsk = /write .*code|give me (the )?code|show (me )?(the )?code|code please/i.test(text);
+    if (codeAsk && !revealed) {
+      setConfirming(true);
+      pushAssistant("I can show the reference implementation — tap “Confirm reveal” to see it.");
+      return;
+    }
+    if (codeAsk && revealed) {
+      pushAssistant("The reference implementation is in the solution card above.");
+      return;
+    }
+
     if (!engineRef.current) {
       try {
         engineRef.current = await ensureEngine();
