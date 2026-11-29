@@ -90,13 +90,13 @@ export function TutorPane({ question }: { question: Question }) {
 
   const respondWithModel = async (text: string) => {
     const codeAsk = /write .*code|write solution|solution please|give me (the )?code|show (me )?(the )?code|code please/i.test(text);
-    if (codeAsk && !revealed) {
-      setConfirming(true);
-      pushAssistant("I can show the reference implementation — tap “Confirm reveal” to see it.");
-      return;
-    }
-    if (codeAsk && revealed) {
-      pushAssistant("The reference implementation is in the solution card above.");
+    if (codeAsk) {
+      if (!revealed) {
+        setRevealed(true);
+        setConfirming(false);
+        propose({ lang: "cpp", source: question.solution.code.cpp });
+      }
+      pushAssistant("Reference implementation sent to your editor — Accept or Deny it there.");
       return;
     }
 
@@ -119,7 +119,8 @@ export function TutorPane({ question }: { question: Question }) {
         ? { verdict: lastOutcome.result.verdict, testId: lastOutcome.testId }
         : null,
     });
-    const prompt = `${SYSTEM_PROMPT}\n\nUse the exact problem, tests, and code below — answer regarding THIS problem.\n\n${context}\n\nStudent: ${text}\nMochi:`;
+    const directive = classifyPrompt(text);
+    const prompt = `${SYSTEM_PROMPT}\n\n${directive}\n\nUse the exact problem, tests, and code below — answer regarding THIS problem.\n\n${context}\n\nStudent: ${text}\nMochi:`;
 
     setLiveText("");
     liveRef.current = "";
@@ -393,6 +394,29 @@ export function TutorPane({ question }: { question: Question }) {
       </div>
     </TooltipProvider>
   );
+}
+
+function classifyPrompt(text: string): string {
+  const t = text.toLowerCase();
+  if (/brute|naive|simple approach/.test(t)) {
+    return "Focus on explaining the brute-force / naive approach first, then the better one.";
+  }
+  if (/edge case|empty input|null input|negative numbers|large input/.test(t)) {
+    return "Cover the relevant edge cases explicitly.";
+  }
+  if (/test case|generate.*test|provide a test|test karo/.test(t)) {
+    return "Provide concrete test cases (with expected outputs) the student can run.";
+  }
+  if (/complexity|time complexity|space complexity|big o|o\(/.test(t)) {
+    return "Answer with a clear time/space complexity analysis.";
+  }
+  if (/debug|fix|error|bug|tle|wrong answer|off-by-one|line \d+|crash/.test(t)) {
+    return "Treat this as a debugging request: inspect the student's code, find the bug, and explain it.";
+  }
+  if (/explain|what is|difference|how does|kadane|dp|dynamic programming|recursion|two pointer|bfs|dfs|heap|stack|queue/.test(t)) {
+    return "Explain the concept clearly with a short concrete example.";
+  }
+  return "Answer directly and specifically for this exact problem and code.";
 }
 
 function cleanReply(reply: string): string {
