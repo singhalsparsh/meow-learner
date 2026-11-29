@@ -14,6 +14,11 @@ export function questionFixture(): Question {
       examples: [{ input: "4\n2 7\n9", output: "0 1" }],
     },
     constraints: ["2 <= n <= 200000"],
+    voiceReady: true,
+    glossary: [
+      { term: "array", plain: "a list of numbers in order" },
+      { term: "target", plain: "the sum we are looking for" },
+    ],
     starterCode: {
       python: "def main():\n    pass\n",
       c: "int main(void) { return 0; }\n",
@@ -38,7 +43,18 @@ export function questionFixture(): Question {
       commonMistakes: ["b"],
       complexity: { time: "O(n)", space: "O(n)" },
     },
-    tutorScript: { intro: "i", conceptCheck: ["c"], wrapUp: ["w"] },
+    tutorScript: {
+      intro: "i",
+      conceptCheck: ["c"],
+      wrapUp: ["w"],
+      coldOpen: {
+        greet: "Hi, I'm Mochi. We'll solve this together, and I'll wait for you.",
+        frame: "Two positions in the list add up to the target — find them.",
+        example: "Two plus seven is nine, so the answer is zero and one.",
+        tests: "Six tests exist, some hidden. Wrong answer means output didn't match.",
+        handover: "Check every pair first. Say 'stuck' any time.",
+      },
+    },
     limits: { timeMs: 5000, memoryMb: 256 },
   };
 }

@@ -122,7 +122,14 @@
     "wrapUp": [
       "Nice. You took it from a double loop to a single pass with a lookup. That's the trade you'll make over and over: a hash map buys you time with memory.",
       "One thing to remember for next time: look up before you insert, or an element pairs with itself."
-    ]
+    ],
+    "coldOpen": {
+      "greet": "Hi, I'm Mochi. We're going to solve Two Sum together, and I'll wait for you as long as you need.",
+      "frame": "You get a list of numbers and a target. Two positions in the list add up to the target — find them.",
+      "example": "In the example, four numbers are given and the target is nine. Two plus seven is nine, so the answer is the first two positions: zero and one.",
+      "tests": "There are six tests. Some are hidden, so you won't see their inputs. If a test says wrong answer, your output didn't match what was expected.",
+      "handover": "Here's a first idea: check every pair of positions, and stop when you find the one that adds up to the target. Say 'stuck' or 'hint' any time."
+    }
   },
   "limits": {
     "timeMs": 5000,
@@ -132,5 +139,24 @@
     "c": "#include <stdlib.h>\nint* twoSum(int* nums, int numsSize, int target, int* returnSize) {\n    *returnSize = 2;\n    int* res = (int*)malloc(2 * sizeof(int));\n    for (int i = 0; i < numsSize; i++)\n        for (int j = i + 1; j < numsSize; j++)\n            if (nums[i] + nums[j] == target) { res[0] = i; res[1] = j; return res; }\n    *returnSize = 0;\n    return NULL;\n}\n",
     "cpp": "#include <vector>\n#include <unordered_map>\nusing namespace std;\nclass Solution {\npublic:\n    vector<int> twoSum(vector<int>& nums, int target) {\n        unordered_map<int,int> seen;\n        for (int i = 0; i < (int)nums.size(); i++) {\n            auto it = seen.find(target - nums[i]);\n            if (it != seen.end()) return {it->second, i};\n            seen[nums[i]] = i;\n        }\n        return {};\n    }\n};\n",
     "python": ""
-  }
+  },
+  "voiceReady": true,
+  "glossary": [
+    {
+      "term": "array",
+      "plain": "a list of numbers in order"
+    },
+    {
+      "term": "index",
+      "plain": "the position of a number in the list, starting at zero"
+    },
+    {
+      "term": "pair",
+      "plain": "two numbers chosen from the list"
+    },
+    {
+      "term": "target",
+      "plain": "the sum we are looking for"
+    }
+  ]
 }

@@ -127,7 +127,14 @@
     "wrapUp": [
       "That's Kadane's idea in a nutshell: at each stop, either continue the best run or start fresh, and remember the best you've seen. One pass, constant memory.",
       "One thing to remember: start your 'best' from the first element, not from zero, or all-negative arrays will break."
-    ]
+    ],
+    "coldOpen": {
+      "greet": "Hi, I'm Mochi. We're going to find the maximum subarray sum, and I'll help you the whole way.",
+      "frame": "Pick a connected slice of the array, add its numbers up, and find the slice whose sum is biggest.",
+      "example": "Starting at minus two, one, minus three: the best slice skips the negatives and is just one, with sum one. So the answer is one.",
+      "tests": "There are six tests, and some are hidden. Wrong answer means your largest sum didn't match what was expected.",
+      "handover": "One first step: walk through the array and keep the best running total you've seen. Say 'stuck' any time."
+    }
   },
   "limits": {
     "timeMs": 3000,
@@ -137,5 +144,20 @@
     "c": "int maxSubArray(int* nums, int numsSize) {\n    int best = nums[0], cur = nums[0];\n    for (int i = 1; i < numsSize; i++) {\n        cur = nums[i] > cur + nums[i] ? nums[i] : cur + nums[i];\n        if (cur > best) best = cur;\n    }\n    return best;\n}\n",
     "cpp": "#include <vector>\nusing namespace std;\nclass Solution {\npublic:\n    int maxSubArray(vector<int>& nums) {\n        int best = nums[0], cur = nums[0];\n        for (int i = 1; i < (int)nums.size(); i++) {\n            cur = max(nums[i], cur + nums[i]);\n            best = max(best, cur);\n        }\n        return best;\n    }\n};\n",
     "python": ""
-  }
+  },
+  "voiceReady": true,
+  "glossary": [
+    {
+      "term": "contiguous",
+      "plain": "touching, with nothing missing in between"
+    },
+    {
+      "term": "subarray",
+      "plain": "a connected slice of the array"
+    },
+    {
+      "term": "sum",
+      "plain": "what you get when you add the numbers together"
+    }
+  ]
 }

@@ -71,6 +71,23 @@ export const HintSchema = z
   })
   .strict();
 
+export const GlossaryEntrySchema = z
+  .object({
+    term: z.string().min(1),
+    plain: z.string().min(1),
+  })
+  .strict();
+
+export const ColdOpenSchema = z
+  .object({
+    greet: z.string().min(1),
+    frame: z.string().min(1),
+    example: z.string().min(1),
+    tests: z.string().min(1),
+    handover: z.string().min(1),
+  })
+  .strict();
+
 export const SolutionSchema = z
   .object({
     code: StarterCodeSchema,
@@ -91,6 +108,7 @@ export const TutorScriptSchema = z
     conceptCheck: z.array(z.string()).min(1),
     stallPrompt: z.string().optional(),
     wrapUp: z.array(z.string()).min(1),
+    coldOpen: ColdOpenSchema.optional(),
   })
   .strict();
 
@@ -110,6 +128,8 @@ export const QuestionSchema = z
     difficulty: z.enum(["easy", "medium", "hard"]),
     topics: z.array(z.string()).min(1),
     ioMode: z.enum(["stdio", "function"]),
+    voiceReady: z.boolean().optional(),
+    glossary: z.array(GlossaryEntrySchema).optional(),
     estimatedMinutes: z.number().int().min(5).max(90).optional(),
     statement: StatementSchema,
     constraints: z.array(z.string()).min(1),
@@ -126,7 +146,16 @@ export const QuestionSchema = z
   .refine((question) => question.id === question.slug, {
     message: "id and slug must match",
     path: ["slug"],
-  });
+  })
+  .refine(
+    (question) =>
+      !question.voiceReady ||
+      ((question.glossary?.length ?? 0) > 0 && Boolean(question.tutorScript.coldOpen)),
+    {
+      message: "voiceReady questions require glossary and tutorScript.coldOpen",
+      path: ["voiceReady"],
+    },
+  );
 
 export type Question = z.infer<typeof QuestionSchema>;
 export type QuestionTest = z.infer<typeof TestSchema>;
