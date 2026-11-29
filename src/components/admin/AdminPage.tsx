@@ -587,7 +587,7 @@ export function AdminPage() {
           </div>
 
           <div className={CARD_CLASS}>
-            <h2 className="text-sm font-semibold text-foreground">Starter code (raw vs LeetCode can differ)</h2>
+            <h2 className="text-sm font-semibold text-foreground">Starter code</h2>
             <div className="mt-3 grid grid-cols-1 gap-3">
               {(["python", "c", "cpp"] as const).map((lang) => (
                 <Field key={lang} label={lang.toUpperCase()}>
