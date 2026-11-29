@@ -209,6 +209,9 @@ importers:
       '@codemirror/view':
         specifier: ^6.44.2
         version: 6.44.2
+      '@lezer/highlight':
+        specifier: ^1.2.5
+        version: 1.2.5
       '@live-codes/clang-wasm':
         specifier: ^0.3.0
         version: 0.3.0

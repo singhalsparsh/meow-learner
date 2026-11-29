@@ -25,6 +25,7 @@ import { bracketMatching, indentOnInput, indentUnit } from "@codemirror/language
 import { python } from "@codemirror/lang-python";
 import { cpp } from "@codemirror/lang-cpp";
 import { THEME } from "./theme";
+import { SYNTAX } from "./syntax";
 import {
   blockPaste,
   installGlobalGuards,
@@ -159,6 +160,7 @@ export function CodeEditor({
           },
         ]),
         THEME,
+        SYNTAX,
         EditorView.domEventHandlers({
           copy: () => {
             const selection = view.state.selection.main;

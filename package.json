@@ -25,6 +25,7 @@
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
+    "@lezer/highlight": "^1.2.5",
     "@live-codes/clang-wasm": "^0.3.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
