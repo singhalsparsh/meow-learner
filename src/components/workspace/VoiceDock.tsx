@@ -177,6 +177,29 @@ export function VoiceDock({ question }: { question: Question }) {
     });
     if (!rec) return;
     recRef.current = rec;
+
+    let restartTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRestart = () => {
+      if (restartTimer !== null) clearTimeout(restartTimer);
+      restartTimer = setTimeout(() => {
+        if (muted) return;
+        try {
+          rec.start();
+          setListening(true);
+        } catch {
+          setListening(false);
+        }
+      }, 600);
+    };
+    rec.onerror = () => {
+      setListening(false);
+      scheduleRestart();
+    };
+    rec.onend = () => {
+      setListening(false);
+      scheduleRestart();
+    };
+
     window.setTimeout(() => {
       try {
         rec.start();
@@ -185,7 +208,10 @@ export function VoiceDock({ question }: { question: Question }) {
         setListening(false);
       }
     }, 0);
-    return () => rec.abort();
+    return () => {
+      if (restartTimer !== null) clearTimeout(restartTimer);
+      rec.abort();
+    };
   }, []);
 
   const toggleMute = () => {
@@ -201,6 +227,16 @@ export function VoiceDock({ question }: { question: Question }) {
       } catch {
         setListening(false);
       }
+    }
+  };
+
+  const reconnectMic = () => {
+    if (!recRef.current) return;
+    try {
+      recRef.current.start();
+      setListening(true);
+    } catch {
+      setListening(false);
     }
   };
 
@@ -258,6 +294,15 @@ export function VoiceDock({ question }: { question: Question }) {
         <button onClick={toggleMute} className="rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground" title={muted ? "Unmute mic" : "Mute mic"}>
           {muted ? "🔇" : "🎙"}
         </button>
+        {!listening && recRef.current && !muted && (
+          <button
+            onClick={reconnectMic}
+            className="rounded-md border border-border px-1.5 text-xs text-foreground"
+            title="Reconnect mic"
+          >
+            Reconnect
+          </button>
+        )}
         <button onClick={() => setOpen(false)} className="ml-auto rounded-md px-2 text-xs text-muted-foreground hover:text-foreground">
           ✕
         </button>
