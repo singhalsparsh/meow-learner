@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "id": "max-subarray",
+  "slug": "max-subarray",
+  "title": "Maximum Subarray Sum",
+  "difficulty": "medium",
+  "topics": ["arrays", "dp"],
+  "ioMode": "stdio",
+  "estimatedMinutes": 25,
+  "statement": {
+    "markdown": "You are given an array of integers, which may include negative numbers. Find the **largest sum** you can get by adding up a contiguous slice of the array — one or more adjacent elements taken as a block.\n\nPrint that single maximum sum.",
+    "inputFormat": "Line 1: `n` — the number of integers.\nLine 2: `n` space-separated integers.",
+    "outputFormat": "One integer: the maximum sum of any contiguous subarray.",
+    "examples": [
+      {
+        "input": "9\n-2 1 -3 4 -1 2 1 -5 4",
+        "output": "6",
+        "explanation": "The subarray 4, -1, 2, 1 sums to 6, the largest possible."
+      },
+      {
+        "input": "1\n5",
+        "output": "5",
+        "explanation": "A single element is itself a contiguous subarray."
+      }
+    ]
+  },
+  "constraints": [
+    "1 <= n <= 200000",
+    "-1000000000 <= nums[i] <= 1000000000",
+    "A subarray must contain at least one element."
+  ],
+  "starterCode": {
+    "python": "def main() -> None:\n    n = int(input())\n    nums = list(map(int, input().split()))\n\n    # your code here\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "c": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    int n;\n    if (scanf(\"%d\", &n) != 1) return 0;\n    long long *nums = malloc(sizeof(long long) * (size_t)n);\n    for (int i = 0; i < n; i++) scanf(\"%lld\", &nums[i]);\n\n    /* your code here */\n\n    free(nums);\n    return 0;\n}\n",
+    "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<long long> nums(n);\n    for (auto &x : nums) cin >> x;\n\n    // your code here\n\n    return 0;\n}\n"
+  },
+  "tests": [
+    { "id": "t1", "input": "9\n-2 1 -3 4 -1 2 1 -5 4", "expected": "6", "hidden": false },
+    { "id": "t2", "input": "1\n5", "expected": "5", "hidden": false },
+    {
+      "id": "t3",
+      "input": "5\n-3 -1 -4 -2 -5",
+      "expected": "-1",
+      "hidden": true,
+      "explain": "Every number is negative, so every subarray sum is negative. Which single element is the least bad — and where should your 'best so far' start?"
+    },
+    {
+      "id": "t4",
+      "input": "6\n-2 0 -3 0 -1 0",
+      "expected": "0",
+      "hidden": true,
+      "explain": "Zeros are allowed and are better than negative sums. Does your code ever pick zero over a negative running total?"
+    },
+    {
+      "id": "t5",
+      "input": "4\n1 2 3 4",
+      "expected": "10",
+      "hidden": true,
+      "explain": "What if the best slice is the entire array? Does your update rule capture the full sum?"
+    },
+    {
+      "id": "t6",
+      "input": "8\n5 -3 5 -3 5 -3 5 -1",
+      "expected": "11",
+      "hidden": true,
+      "explain": "A running total can dip below where it started and still recover. Is your code allowed to keep going after a dip that doesn't go negative?"
+    }
+  ],
+  "hints": [
+    {
+      "level": 1,
+      "kind": "nudge",
+      "text": "At every position there are only two ways to extend the best story that ends here: keep the running slice going, or start a fresh slice at this number."
+    },
+    {
+      "level": 2,
+      "kind": "concept",
+      "text": "Track the best sum of a slice that ends at the current position, and separately track the best sum you have seen anywhere so far."
+    },
+    {
+      "level": 3,
+      "kind": "sketch",
+      "text": "Keep a running total for the best slice ending at the current index, and a best-overall answer. For each number, set the running total to the larger of the number itself and the running total plus the number, then update the best-overall. One pass, linear time, constant extra space."
+    }
+  ],
+  "solution": {
+    "code": {
+      "python": "def main() -> None:\n    n = int(input())\n    nums = list(map(int, input().split()))\n    best = cur = nums[0]\n    for x in nums[1:]:\n        cur = max(x, cur + x)\n        best = max(best, cur)\n    print(best)\n\n\nif __name__ == \"__main__\":\n    main()\n",
+      "c": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    int n;\n    if (scanf(\"%d\", &n) != 1) return 0;\n    long long *nums = malloc(sizeof(long long) * (size_t)n);\n    for (int i = 0; i < n; i++) scanf(\"%lld\", &nums[i]);\n    long long best = nums[0], cur = nums[0];\n    for (int i = 1; i < n; i++) {\n        long long x = nums[i];\n        cur = x > cur + x ? x : cur + x;\n        if (cur > best) best = cur;\n    }\n    printf(\"%lld\\n\", best);\n    free(nums);\n    return 0;\n}\n",
+      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<long long> nums(n);\n    for (auto &x : nums) cin >> x;\n    long long best = nums[0], cur = nums[0];\n    for (int i = 1; i < n; i++) {\n        cur = max(nums[i], cur + nums[i]);\n        best = max(best, cur);\n    }\n    cout << best << '\\n';\n    return 0;\n}\n"
+    },
+    "approachBullets": [
+      "A best slice ending at the current element either includes that element or starts fresh with it.",
+      "The overall answer is the largest of all those ending-best sums.",
+      "One pass is enough — no nested loops, no extra arrays."
+    ],
+    "commonMistakes": [
+      "Initializing the best answer to zero, which fails when every number is negative.",
+      "Comparing with a running total before adding the current element, losing the element itself.",
+      "Using int for sums that can exceed 32-bit range."
+    ],
+    "complexity": { "time": "O(n)", "space": "O(1)" }
+  },
+  "tutorScript": {
+    "intro": "This one is a classic, and it rewards a neat idea. You get an array with negatives possible, and you print the biggest sum of any touching block of numbers. In the example, 4 plus -1 plus 2 plus 1 gives 6, and nothing bigger exists.",
+    "conceptCheck": [
+      "Before any code — what's the most obvious way to find the best slice, and how many slices are there for n equal 200000?",
+      "If every number were negative, what would the right answer be?"
+    ],
+    "stallPrompt": "Take your time. Talk me through what happens to your 'running best' when you meet a negative number between two positives.",
+    "wrapUp": [
+      "That's Kadane's idea in a nutshell: at each stop, either continue the best run or start fresh, and remember the best you've seen. One pass, constant memory.",
+      "One thing to remember: start your 'best' from the first element, not from zero, or all-negative arrays will break."
+    ]
+  },
+  "limits": { "timeMs": 3000, "memoryMb": 64 }
+}

@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "id": "reverse-string",
+  "slug": "reverse-string",
+  "title": "Reverse a String",
+  "difficulty": "easy",
+  "topics": ["strings"],
+  "ioMode": "stdio",
+  "estimatedMinutes": 10,
+  "statement": {
+    "markdown": "Read a single line of text and print it **reversed** — last character first, first character last.\n\nThere is no trick: spaces, punctuation and case all stay exactly where they land after reversing. The line may be empty, and it may contain spaces.",
+    "inputFormat": "One line of text. It may be empty, and it may contain spaces.",
+    "outputFormat": "The same line, reversed character for character.",
+    "examples": [
+      {
+        "input": "hello",
+        "output": "olleh",
+        "explanation": "Reading 'hello' from the end gives 'o', 'l', 'l', 'e', 'h'."
+      },
+      {
+        "input": "stressed desserts",
+        "output": "sdessed desserts",
+        "explanation": "Spaces are characters too: 'stressed desserts' reversed is 'sdessed desserts'."
+      }
+    ]
+  },
+  "constraints": [
+    "The line is at most 100000 characters.",
+    "The line may be empty.",
+    "Any character is allowed, including spaces and punctuation."
+  ],
+  "starterCode": {
+    "python": "def main() -> None:\n    s = input()\n\n    # your code here\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "c": "#include <stdio.h>\n\nint main(void) {\n    char buf[100001];\n    if (fgets(buf, sizeof buf, stdin) == NULL) return 0;\n\n    /* your code here */\n\n    return 0;\n}\n",
+    "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    string s;\n    getline(cin, s);\n\n    // your code here\n\n    return 0;\n}\n"
+  },
+  "tests": [
+    { "id": "t1", "input": "hello", "expected": "olleh", "hidden": false },
+    { "id": "t2", "input": "racecar", "expected": "racecar", "hidden": false },
+    {
+      "id": "t3",
+      "input": "a",
+      "expected": "a",
+      "hidden": true,
+      "explain": "The shortest input is one character. Does your loop still print that single character?"
+    },
+    {
+      "id": "t4",
+      "input": "was it a car or a cat i saw",
+      "expected": "was i tac a ro rac a ti saw",
+      "hidden": true,
+      "explain": "Spaces count as characters. Does your reversal keep them in the right slots?"
+    },
+    {
+      "id": "t5",
+      "input": "",
+      "expected": "",
+      "hidden": true,
+      "explain": "An empty line is valid input. What should you print when there is nothing to reverse?"
+    },
+    {
+      "id": "t6",
+      "input": "AaBbCc",
+      "expected": "cCbBaA",
+      "hidden": true,
+      "explain": "Uppercase and lowercase are different characters. Is anything in your code folding case?"
+    }
+  ],
+  "hints": [
+    {
+      "level": 1,
+      "kind": "nudge",
+      "text": "If you could only grab one character at a time, starting at the end of the line, what would you write down first?"
+    },
+    {
+      "level": 2,
+      "kind": "concept",
+      "text": "Reversing is just visiting the characters from last to first and writing them down in that order."
+    },
+    {
+      "level": 3,
+      "kind": "sketch",
+      "text": "Walk the line from its last character to its first, appending each character to a fresh result. When you reach the start, the result is the reversed line. One pass, linear time."
+    }
+  ],
+  "solution": {
+    "code": {
+      "python": "def main() -> None:\n    s = input()\n    print(s[::-1])\n\n\nif __name__ == \"__main__\":\n    main()\n",
+      "c": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\n    char buf[100001];\n    if (fgets(buf, sizeof buf, stdin) == NULL) return 0;\n    buf[strcspn(buf, \"\\n\")] = '\\0';\n    size_t n = strlen(buf);\n    for (size_t i = n; i-- > 0;) putchar(buf[i]);\n    putchar('\\n');\n    return 0;\n}\n",
+      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    string s;\n    getline(cin, s);\n    reverse(s.begin(), s.end());\n    cout << s << '\\n';\n    return 0;\n}\n"
+    },
+    "approachBullets": [
+      "The reverse of a line is built by reading it from back to front.",
+      "Every character, including spaces, is copied exactly once.",
+      "An empty line reverses to an empty line."
+    ],
+    "commonMistakes": [
+      "Off-by-one in the loop that walks backwards, skipping the first character.",
+      "Forgetting that a line can contain spaces, so tokenizing breaks it.",
+      "Printing a trailing newline twice or none at all."
+    ],
+    "complexity": { "time": "O(n)", "space": "O(n)" }
+  },
+  "tutorScript": {
+    "intro": "Easy one to warm up with. You get one line of text and you print it backwards, last character first. In the example, hello becomes o-l-l-e-h.",
+    "conceptCheck": [
+      "Before you code — if the line is empty, what should come out?",
+      "What's the last character of 'stressed desserts'?"
+    ],
+    "stallPrompt": "Take your time. Tell me how you'd point at the last character first, then work backwards.",
+    "wrapUp": [
+      "Lovely — you turned a whole line around with one pass. That 'walk backwards and build' idea shows up again in harder string problems.",
+      "One thing to remember: spaces and case are real characters. The grader compares every single one."
+    ]
+  },
+  "limits": { "timeMs": 3000, "memoryMb": 64 }
+}
