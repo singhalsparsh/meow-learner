@@ -34,7 +34,8 @@ export function prepareSource(lang: Lang, source: string, opts?: PrepareOptions)
   }
 
   const harnessSlot = opts?.mode === "leetcode" ? "leetcode" : "raw";
-  const harnessTemplate = opts?.question?.harness?.[harnessSlot]?.[lang];
+  const harnessPair = opts?.question?.harness?.[harnessSlot];
+  const harnessTemplate = lang === "cpp" ? harnessPair?.cpp : lang === "c" ? harnessPair?.c : undefined;
   if (harnessTemplate && harnessTemplate.includes("{{USER_CODE}}")) {
     return harnessTemplate.replace(/\{\{USER_CODE\}\}/g, normalized);
   }

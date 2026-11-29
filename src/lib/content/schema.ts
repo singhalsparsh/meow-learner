@@ -32,18 +32,6 @@ export const StarterCodeSchema = z
   })
   .strict();
 
-export const HarnessSchema = z
-  .object({
-    python: z.string().optional(),
-    c: z.string().optional(),
-    cpp: z.string().optional(),
-  })
-  .strict()
-  .refine((value) => Object.values(value).some((code) => code !== undefined), {
-    message: "harness must provide at least one language driver",
-  })
-  .optional();
-
 export const TestSchema = z
   .object({
     id: z.string(),
@@ -150,7 +138,6 @@ export const QuestionSchema = z
     constraints: z.array(z.string()).min(1),
     starterCode: StarterCodeSchema,
     solutionLeet: StarterCodeSchema.optional(),
-    harness: HarnessSchema,
     tests: z.array(TestSchema).min(4),
     hints: z.array(HintSchema).min(3).max(4),
     solution: SolutionSchema,
