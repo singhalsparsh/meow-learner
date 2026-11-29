@@ -278,7 +278,7 @@ export function TutorPane({ question }: { question: Question }) {
             <p className="truncate text-sm font-semibold">Mochi</p>
             <p className="truncate text-[11px] text-muted-foreground">
               {engineReady
-                ? `model: ${shortModelName(modelName ?? "deepseek-r1-1.5b")} · ${
+                ? `model: ${shortModelName(modelName ?? "mochi-v1")} · ${
                     tokPerSec !== null ? `${Math.round(tokPerSec)} tok/s` : ""
                   }`.trim()
                 : mode === "llm"
@@ -446,12 +446,8 @@ export function TutorPane({ question }: { question: Question }) {
 }
 
 function shortModelName(id: string): string {
-  return id
-    .replace(/-Instruct-q4f16_1-MLC$/, "")
-    .replace(/-MLC$/, "")
-    .replace(/^DeepSeek-R1-Distill-Qwen-/, "DeepSeek-R1 ")
-    .replace(/^Qwen3\.5-/, "Qwen3.5 ")
-    .replace(/^Qwen2\.5-/, "Qwen2.5 ");
+  if (id.includes("Qwen3.5-2B")) return "Mochi v1 2B";
+  return "Mochi v1";
 }
 
 function classifyPrompt(text: string): string {
