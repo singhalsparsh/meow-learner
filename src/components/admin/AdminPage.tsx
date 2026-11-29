@@ -97,6 +97,41 @@ function template(): QuestionDraft {
   };
 }
 
+function normalizeQuestion(raw: Partial<QuestionDraft>): QuestionDraft {
+  const base = template();
+  return {
+    ...base,
+    ...raw,
+    topics: raw.topics ?? base.topics,
+    statement: {
+      ...base.statement,
+      ...(raw.statement ?? {}),
+      examples: raw.statement?.examples ?? base.statement.examples,
+    },
+    constraints: raw.constraints ?? base.constraints,
+    starterCode: { ...base.starterCode, ...(raw.starterCode ?? {}) },
+    solution: {
+      ...base.solution,
+      ...(raw.solution ?? {}),
+      approachBullets: raw.solution?.approachBullets ?? base.solution.approachBullets,
+      code: { ...base.solution.code, ...(raw.solution?.code ?? {}) },
+    },
+    tests: raw.tests ?? base.tests,
+    harness: {
+      raw: { ...base.harness.raw, ...(raw.harness?.raw ?? {}) },
+      leetcode: { ...base.harness.leetcode, ...(raw.harness?.leetcode ?? {}) },
+    },
+    glossary: raw.glossary ?? base.glossary,
+    tutorScript: {
+      ...base.tutorScript,
+      ...(raw.tutorScript ?? {}),
+      conceptCheck: raw.tutorScript?.conceptCheck ?? base.tutorScript.conceptCheck,
+      wrapUp: raw.tutorScript?.wrapUp ?? base.tutorScript.wrapUp,
+      coldOpen: { ...base.tutorScript.coldOpen, ...(raw.tutorScript?.coldOpen ?? {}) },
+    },
+  };
+}
+
 const FIELD_CLASS =
   "w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
 const LABEL_CLASS = "block text-[11px] font-medium uppercase tracking-wide text-muted-foreground";
@@ -208,7 +243,7 @@ export function AdminPage() {
     try {
       const res = await fetch(`/api/admin/questions?slug=${encodeURIComponent(slug)}`);
       const data = (await res.json()) as { ok?: boolean; question?: QuestionDraft };
-      if (data.ok && data.question) setQ(data.question);
+      if (data.ok && data.question) setQ(normalizeQuestion(data.question));
     } catch {
       setResult("Failed to load that question.");
     }
@@ -252,7 +287,7 @@ export function AdminPage() {
           `Imported ${(data.written ?? []).length} question(s): ${(data.written ?? []).join(", ") || "ok"}` +
             ((data.errors ?? []).length ? ` | errors: ${(data.errors ?? []).join("; ")}` : ""),
         );
-        if (items.length > 0) setQ(items[0]!);
+        if (items.length > 0) setQ(normalizeQuestion(items[0]!));
       } else {
         setResult(data.error ?? ((data.errors ?? []).join("; ") || "Import failed"));
       }
