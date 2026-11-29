@@ -63,7 +63,7 @@ describe("judge — hidden tests never leak", () => {
     const seenInputs: string[] = [];
     const outcomes = await runTests(questionFixture(), "python", "source", {
       all: true,
-      runner: async (_lang, _source, stdin) => {
+      runner: async (_lang, _compiledId, stdin) => {
         seenInputs.push(stdin);
         return rawRun({ stdout: "wrong answer" });
       },
@@ -91,7 +91,7 @@ describe("judge — hidden tests never leak", () => {
   it("stops after the first failure unless all is set", async () => {
     const seen: string[] = [];
     const stopped = await runTests(questionFixture(), "python", "source", {
-      runner: async (_lang, _source, stdin, timeMs) => {
+      runner: async (_lang, _compiledId, stdin, timeMs) => {
         seen.push(`${stdin}:${timeMs}`);
         return rawRun({ stdout: "x" });
       },
@@ -101,7 +101,7 @@ describe("judge — hidden tests never leak", () => {
 
     const all = await runTests(questionFixture(), "python", "source", {
       all: true,
-      runner: async (_lang, _source, stdin, timeMs) => {
+      runner: async (_lang, _compiledId, stdin, timeMs) => {
         seen.push(`${stdin}:${timeMs}`);
         return rawRun({ stdout: "x" });
       },
@@ -130,7 +130,7 @@ describe("judge — hidden tests never leak", () => {
     const seen: string[] = [];
     const outcomes = await runTests(questionFixture(), "python", "source", {
       visibleOnly: true,
-      runner: async (_lang, _source, stdin) => {
+      runner: async (_lang, _compiledId, stdin) => {
         seen.push(stdin);
         return rawRun({ stdout: "0 1" });
       },
@@ -143,7 +143,7 @@ describe("judge — hidden tests never leak", () => {
   it("strips hidden stdout/stderr/diagnostics from the outcome", async () => {
     const outcomes = await runTests(questionFixture(), "python", "source", {
       all: true,
-      runner: async (_lang, _source, stdin) => {
+      runner: async (_lang, _compiledId, stdin) => {
         if (stdin === "SECRET-INPUT") {
           return rawRun({ stdout: "leak", stderr: "trace", diagnostics: "boom" });
         }
@@ -155,5 +155,51 @@ describe("judge — hidden tests never leak", () => {
     expect(hidden.result.stderr).toBe("");
     expect(hidden.result.diagnostics).toBeUndefined();
     expect(JSON.stringify(hidden)).not.toContain("leak");
+  });
+
+  describe("Defect 1 — compile is never charged to the run budget", () => {
+    it("a compile budget timeout is CE, never TLE, and the runner is never called", async () => {
+      let calls = 0;
+      const outcomes = await runTests(questionFixture(), "cpp", "source", {
+        all: true,
+        prepared: { compiledId: "", compileMs: 30000, error: "Compilation timed out after 30s" },
+        runner: async () => {
+          calls += 1;
+          return rawRun({ stdout: "0 1" });
+        },
+      });
+      expect(calls).toBe(0);
+      expect(outcomes).toHaveLength(2);
+      for (const outcome of outcomes) {
+        expect(outcome.result.verdict).toBe("CE");
+        expect(outcome.result.timedOut).toBe(false);
+        expect(outcome.result.diagnostics).toContain("Compilation timed out");
+      }
+    });
+
+    it("compile diagnostics are CE with the compiler message", async () => {
+      const outcomes = await runTests(questionFixture(), "cpp", "broken", {
+        prepared: { compiledId: "x", compileMs: 900, diagnostics: "main.cpp:2:21: error: use of undeclared identifier 'nope'" },
+        runner: async () => rawRun({ stdout: "0 1" }),
+      });
+      expect(outcomes[0]!.result.verdict).toBe("CE");
+      expect(outcomes[0]!.result.diagnostics).toContain("main.cpp:2:21");
+      expect(outcomes[0]!.result.compileMs).toBe(900);
+    });
+
+    it("prepare/run separation — runs happen per test, compile once", async () => {
+      const runs: string[] = [];
+      const outcomes = await runTests(questionFixture(), "cpp", "source", {
+        prepared: { compiledId: "c1", compileMs: 3100 },
+        runner: async (_lang, compiledId, stdin) => {
+          expect(compiledId).toBe("c1");
+          runs.push(stdin);
+          return rawRun({ stdout: "0 1" });
+        },
+      });
+      expect(runs).toHaveLength(2);
+      expect(outcomes[0]!.passed).toBe(true);
+      expect(outcomes[0]!.result.verdict).toBe("AC");
+    });
   });
 });

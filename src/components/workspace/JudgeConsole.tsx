@@ -162,7 +162,6 @@ export function JudgeConsole({ totalTests, visibleCount }: JudgeConsoleProps) {
   const progress = useJudgeStore((s) => s.progress);
   const outcomes = useJudgeStore((s) => s.outcomes);
   const error = useJudgeStore((s) => s.error);
-  const totalMs = useJudgeStore((s) => s.totalMs);
   const totalCompileMs = useJudgeStore((s) => s.totalCompileMs);
   const totalRunMs = useJudgeStore((s) => s.totalRunMs);
   const snapshot = useJudgeStore((s) => s.snapshot);
@@ -274,7 +273,7 @@ export function JudgeConsole({ totalTests, visibleCount }: JudgeConsoleProps) {
           {status === "done" && outcomes.length > 0 && (
             <div className="px-4 pb-3 font-mono text-xs text-muted-foreground">
               compile {formatMs(totalCompileMs)} · run {formatMs(totalRunMs)} · total{" "}
-              {(totalMs / 1000).toFixed(1)}s
+              {formatMs(totalCompileMs + totalRunMs)}
             </div>
           )}
         </div>

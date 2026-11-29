@@ -13,29 +13,36 @@ export interface RawRun {
   diagnostics?: string;
 }
 
-interface WorkerRunRequest {
-  lang: Lang;
-  source: string;
-  stdin: string;
+/** Result of the compile-once step (Defect 1 contract). */
+export interface PreparedRun {
+  compiledId: string;
+  compileMs: number;
+  diagnostics?: string;
+  /** Set when the compile budget was exceeded or the worker died. */
+  error?: string;
 }
 
 const IDLE_DISPOSE_MS = 10 * 60 * 1000;
-const COMPILE_TIMEOUT_MS = 60_000;
+const WARM_TIMEOUT_MS = 20_000;
+const COMPILE_COLD_TIMEOUT_MS = 30_000;
+const COMPILE_WARM_TIMEOUT_MS = 10_000;
 
 interface WorkerSlot {
   worker: Worker | null;
   busy: Promise<unknown> | null;
   warm: Promise<void> | null;
   lastUsedAt: number;
+  generation: number;
 }
 
 const slots: Partial<Record<Lang, WorkerSlot>> = {};
 const lastCompiled: Partial<Record<Lang, string>> = {};
+const lastPreparedAt: Partial<Record<Lang, number>> = {};
 
 function slotFor(lang: Lang): WorkerSlot {
   let slot = slots[lang];
   if (!slot) {
-    slot = { worker: null, busy: null, warm: null, lastUsedAt: 0 };
+    slot = { worker: null, busy: null, warm: null, lastUsedAt: 0, generation: 0 };
     slots[lang] = slot;
   }
   return slot;
@@ -56,8 +63,10 @@ function spawn(lang: Lang): Worker {
 
 /**
  * Warm the runtime for `lang` (C/C++ download+instantiate the clang assets;
- * python loads pyodide). Emits progress 0→1. Resolves when ready.
- * Idempotent: concurrent callers share one warm-up.
+ * python loads pyodide). Emits progress 0→1. Resolves when the worker sends an
+ * explicit {type:'ready'} handshake. Idempotent: concurrent callers share one
+ * warm-up, and a worker is only ever spawned once per slot — a second request
+ * reuses it (no StrictMode/HMR double-spawn).
  */
 export function warmWorker(lang: Lang, onProgress?: (value: number) => void): Promise<void> {
   const slot = slotFor(lang);
@@ -70,37 +79,63 @@ export function warmWorker(lang: Lang, onProgress?: (value: number) => void): Pr
 
   const worker = spawn(lang);
   slot.worker = worker;
+  slot.generation += 1;
   slot.lastUsedAt = Date.now();
+  console.info("[judge:spawn]", lang, "gen=", slot.generation);
 
   const done = new Promise<void>((resolve, reject) => {
-    const onProgressMsg = (event: MessageEvent) => {
-      const data = event.data as { type?: string; value?: number };
-      if (data.type === "progress") {
-        onProgress?.(data.value ?? 0);
-      }
-    };
-    worker.addEventListener("message", onProgressMsg);
-    worker.addEventListener("error", (event) => {
+    const watchdog: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      cleanup();
+      slot.worker?.terminate();
       slot.worker = null;
       slot.warm = null;
-      reject(event.error ?? new Error("worker error"));
-    });
-    worker.postMessage({ type: "warm", lang });
-    const checkReady = (event: MessageEvent) => {
-      const data = event.data as { type?: string; error?: string };
-      if (data.type === "warm-done") {
-        worker.removeEventListener("message", onProgressMsg);
-        worker.removeEventListener("message", checkReady);
+      reject(new Error(`runtime init timed out after ${WARM_TIMEOUT_MS / 1000}s`));
+    }, WARM_TIMEOUT_MS);
+
+    const cleanup = () => {
+      if (watchdog !== null) clearTimeout(watchdog);
+      worker.removeEventListener("message", onMessage);
+      worker.removeEventListener("error", onError);
+      worker.removeEventListener("messageerror", onMessageError);
+    };
+
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; value?: number; error?: string };
+      if (data.type === "progress") {
+        onProgress?.(data.value ?? 0);
+        return;
+      }
+      if (data.type === "ready") {
+        cleanup();
         resolve();
-      } else if (data.type === "warm-error") {
-        worker.removeEventListener("message", onProgressMsg);
-        worker.removeEventListener("message", checkReady);
+        return;
+      }
+      if (data.type === "warm-error") {
+        cleanup();
         slot.worker = null;
         slot.warm = null;
         reject(new Error(data.error ?? "warm failed"));
       }
     };
-    worker.addEventListener("message", checkReady);
+
+    const onError = (event: ErrorEvent) => {
+      cleanup();
+      slot.worker = null;
+      slot.warm = null;
+      reject(event.error ?? new Error("worker error"));
+    };
+
+    const onMessageError = () => {
+      cleanup();
+      slot.worker = null;
+      slot.warm = null;
+      reject(new Error("worker message deserialization failed"));
+    };
+
+    worker.addEventListener("message", onMessage);
+    worker.addEventListener("error", onError);
+    worker.addEventListener("messageerror", onMessageError);
+    worker.postMessage({ type: "warm", lang });
   });
 
   slot.warm = done.finally(() => {
@@ -110,70 +145,71 @@ export function warmWorker(lang: Lang, onProgress?: (value: number) => void): Pr
 }
 
 /**
- * Send one run message to a worker and wait for `result`. Enforces a hard kill
- * on the main thread: when `timeMs` elapses the worker is terminated and
- * recreated on the next request (the measured TLE cost — see
- * docs/runtime-numbers.md).
+ * Generic request/response against a worker with a hard main-thread kill.
+ * `expect` selects the reply message type; a timeout terminates the worker and
+ * calls `onTimeout` (the caller decides what the timeout means — run vs
+ * compile budget).
  */
-function runWorker(lang: Lang, request: WorkerRunRequest, timeMs: number): Promise<RawRun> {
+function requestWorker<T>(
+  lang: Lang,
+  payload: { type: string; expect: string; args: Record<string, unknown> },
+  timeMs: number,
+  onTimeout: () => T,
+): Promise<T> {
   const slot = slotFor(lang);
 
-  const execute = (): Promise<RawRun> => {
+  const execute = (): Promise<T> => {
     let worker = slot.worker;
     if (!worker) {
       worker = spawn(lang);
       slot.worker = worker;
+      slot.generation += 1;
+      console.info("[judge:spawn]", lang, "gen=", slot.generation);
     }
     slot.lastUsedAt = Date.now();
 
-    return new Promise<RawRun>((resolve) => {
+    return new Promise<T>((resolve) => {
       let settled = false;
       let timer: ReturnType<typeof setTimeout> | null = null;
 
       const cleanup = () => {
         if (timer !== null) clearTimeout(timer);
-        worker.removeEventListener("message", onResult);
+        worker.removeEventListener("message", onMessage);
         worker.removeEventListener("error", onError);
+        worker.removeEventListener("messageerror", onMessageError);
       };
 
-      const onResult = (event: MessageEvent) => {
-        const data = event.data as { type?: string; result?: RawRun };
-        if (data.type !== "result") return;
+      const onMessage = (event: MessageEvent) => {
+        const data = event.data as { type?: string };
+        if (data.type !== payload.expect) return;
         if (settled) return;
         settled = true;
         cleanup();
         slot.busy = null;
-        console.info("[judge:run:result]", lang, JSON.stringify(data.result?.stdout ?? "").slice(0, 40));
-        resolve(
-          data.result ?? {
-            stdout: "",
-            stderr: "no result",
-            exitCode: 1,
-            compileMs: 0,
-            runMs: 0,
-            timedOut: false,
-          },
-        );
+        resolve(data as unknown as T);
       };
 
-      const onError = (event: ErrorEvent) => {
+      const onError = () => {
         if (settled) return;
         settled = true;
         cleanup();
         slot.busy = null;
         slot.worker = null;
-        resolve({
-          stdout: "",
-          stderr: event.error?.message ?? "worker crashed",
-          exitCode: 1,
-          compileMs: 0,
-          runMs: 0,
-          timedOut: false,
-        });
+        resolve(onTimeout());
       };
 
-      worker.addEventListener("message", onResult);
+      const onMessageError = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        slot.busy = null;
+        slot.worker = null;
+        resolve(onTimeout());
+      };
+
+      worker.addEventListener("message", onMessage);
       worker.addEventListener("error", onError);
+      worker.addEventListener("messageerror", onMessageError);
 
       timer = setTimeout(() => {
         if (settled) return;
@@ -182,27 +218,65 @@ function runWorker(lang: Lang, request: WorkerRunRequest, timeMs: number): Promi
         worker.terminate();
         slot.worker = null;
         slot.busy = null;
-        console.info("[judge:run:kill]", lang, timeMs);
-        resolve({ stdout: "", stderr: "", exitCode: null, compileMs: 0, runMs: timeMs, timedOut: true });
+        resolve(onTimeout());
       }, timeMs);
 
-      console.info("[judge:run:post]", lang, timeMs);
-      worker.postMessage({ type: "run", request });
+      worker.postMessage({ type: payload.type, ...payload.args });
     });
   };
 
   const pending = slot.busy ?? Promise.resolve();
   const run = pending.then(execute, execute);
   slot.busy = run;
-  return run;
+  return run as Promise<T>;
 }
 
-/** Run a single test in the worker for `lang`. */
-export function runInWorker(lang: Lang, request: WorkerRunRequest, timeMs: number): Promise<RawRun> {
-  return runWorker(lang, request, timeMs);
+/** Run one test against a prepared artifact (run-only budget). */
+export function runInWorker(lang: Lang, compiledId: string, stdin: string, timeMs: number): Promise<RawRun> {
+  return requestWorker<RawRun>(
+    lang,
+    { type: "run", expect: "result", args: { request: { compiledId, stdin } } },
+    timeMs,
+    () => ({
+      stdout: "",
+      stderr: "",
+      exitCode: null,
+      compileMs: 0,
+      runMs: timeMs,
+      timedOut: true,
+    }),
+  );
 }
 
-/** Did we already pre-compile this exact source for `lang`? */
+/**
+ * Compile-once step. Budget: 30 s cold (first compile for a language),
+ * 10 s warm. A compile that exceeds its budget is reported as `error` — the
+ * judge turns it into CE, never TLE.
+ */
+export function prepareInWorker(lang: Lang, source: string, flags: readonly string[] = ["-O0"]): Promise<PreparedRun> {
+  const cold = !lastPreparedAt[lang];
+  const budget = cold ? COMPILE_COLD_TIMEOUT_MS : COMPILE_WARM_TIMEOUT_MS;
+  const started = Date.now();
+  return requestWorker<PreparedRun>(
+    lang,
+    { type: "prepare", expect: "prepared", args: { lang, source, flags: [...flags] } },
+    budget,
+    () => ({
+      compiledId: "",
+      compileMs: Date.now() - started,
+      error: `Compilation timed out after ${Math.round(budget / 1000)}s`,
+    }),
+  ).then((result) => {
+    if ((result as { error?: string }).error) {
+      // worker or network failure — keep the error visible
+      return { compiledId: "", compileMs: result.compileMs ?? 0, error: (result as { error: string }).error };
+    }
+    lastPreparedAt[lang] = Date.now();
+    return result;
+  });
+}
+
+/** Are we compiled up to date for `lang`? */
 export function isCompiled(lang: Lang, source: string): boolean {
   return lastCompiled[lang] === source;
 }
@@ -210,26 +284,26 @@ export function isCompiled(lang: Lang, source: string): boolean {
 /** Forget the compiled state (e.g. after a hard kill wiped the worker). */
 export function markCompileDirty(lang: Lang): void {
   lastCompiled[lang] = undefined;
+  delete lastPreparedAt[lang];
 }
 
 /**
- * Ensure a C/C++ source is compiled before the tests run. We trigger the
- * compilation with a dry run on empty stdin under a generous (60 s) timeout —
- * the clang runtime caches the artifact for byte-identical source, so every
- * real test then runs the cached artifact and stays inside the per-test time
- * limit. A dry run that itself times out (a program that loops forever before
- * reading input) just leaves the worker killed; the tests then report honest
- * TLEs.
+ * Convenience for the store: ensure a source is prepared, caching the
+ * compiledId per language+source so repeated Run/Submit compile zero times.
  */
-export async function ensureCompiled(lang: Lang, source: string): Promise<void> {
-  if (lang === "python" || lastCompiled[lang] === source) return;
-  console.info("[judge:precompile:start]", lang);
-  const t0 = Date.now();
-  const result = await runInWorker(lang, { lang, source, stdin: "" }, COMPILE_TIMEOUT_MS);
-  console.info("[judge:precompile:end]", lang, Date.now() - t0, "timedOut=", result.timedOut, "diag=", Boolean(result.diagnostics));
-  if (!result.timedOut) {
-    lastCompiled[lang] = source;
+export async function ensurePrepared(
+  lang: Lang,
+  source: string,
+  flags: readonly string[] = ["-O0"],
+): Promise<PreparedRun> {
+  if (lastCompiled[lang] === source) {
+    return { compiledId: lastCompiled[lang]!, compileMs: 0 };
   }
+  const prepared = await prepareInWorker(lang, source, flags);
+  if (!prepared.error && prepared.compiledId) {
+    lastCompiled[lang] = prepared.compiledId;
+  }
+  return prepared;
 }
 
 /** Dispose idle workers (kept warm across the session, released after 10 min). */

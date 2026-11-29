@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { runTests } from "@/lib/runtime/judge";
-import { ensureCompiled, warmWorker, markCompileDirty } from "@/lib/runtime/worker-runtime";
+import { ensurePrepared, warmWorker, markCompileDirty } from "@/lib/runtime/worker-runtime";
 import { recordRunAttempt } from "@/lib/runtime/record-attempt";
 import { SOURCE_CAP_BYTES } from "@/lib/runtime/types";
 import type { Question } from "@/lib/content/schema";
@@ -44,7 +44,7 @@ export const useJudgeStore = create<JudgeState>((set, get) => ({
   setSnapshot: (lang, source) => set((state) => ({ snapshot: { ...state.snapshot, lang, source } })),
   launch: async (mode, question, userId) => {
     const { status, snapshot } = get();
-    if (status === "warming" || status === "running") return;
+    if (status === "warming" || status === "compiling" || status === "running") return;
     const lang = snapshot.lang ?? "python";
 
     if (new TextEncoder().encode(snapshot.source).length > SOURCE_CAP_BYTES) {
@@ -74,35 +74,43 @@ export const useJudgeStore = create<JudgeState>((set, get) => ({
 
     try {
       await warmWorker(lang, (value) => set({ progress: value }));
+
+      let compileMs = 0;
+      let prepared;
       if (lang !== "python") {
         set({ status: "compiling" });
-        await ensureCompiled(lang, snapshot.source);
+        prepared = await ensurePrepared(lang, snapshot.source);
+        compileMs = prepared.compileMs;
+      } else {
+        prepared = await ensurePrepared(lang, snapshot.source);
+        compileMs = 0;
       }
+
       set({ status: "running" });
 
       const outcomes = await runTests(question, lang, snapshot.source, {
         all: mode === "submit",
         visibleOnly: mode === "run",
+        prepared,
         onProgress: (outcome) => {
           set((state) => ({ outcomes: [...state.outcomes, outcome] }));
         },
       });
 
-      // A hard kill wiped the worker, so its compiled artifact is gone — the
+      // A hard kill wiped the worker, so its prepared artifact is gone — the
       // next run must recompile up front.
       if (lang !== "python" && outcomes.some((o) => o.result.timedOut)) {
         markCompileDirty(lang);
       }
 
       const totalMs = Date.now() - wallStart;
-      const totalCompileMs = outcomes.reduce((sum, o) => sum + o.result.compileMs, 0);
       const totalRunMs = outcomes.reduce((sum, o) => sum + o.result.runMs, 0);
 
       set({
         status: "done",
         outcomes,
         totalMs,
-        totalCompileMs,
+        totalCompileMs: compileMs,
         totalRunMs,
         error: null,
       });
