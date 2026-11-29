@@ -214,3 +214,20 @@
   border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
+
+/* Light-mode selections */
+.light ::selection {
+  background: #d3e2f0;
+  color: #1c2430;
+}
+.light .cm-focused .cm-selectionBackground,
+.light .cm-selectionBackground,
+.light .cm-content ::selection {
+  background: #d3e2f0 !important;
+}
+.light .cm-cursor {
+  border-left-color: #b46a1f !important;
+}
+.light .cm-activeLine {
+  background: rgba(32, 26, 22, 0.04);
+}
