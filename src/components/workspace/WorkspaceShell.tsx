@@ -14,7 +14,6 @@ import { useSessionStore } from "@/stores/session";
 import type { Question } from "@/lib/content/schema";
 import { ProblemPane } from "./ProblemPane";
 import { TutorPane } from "./TutorPane";
-import { GuidedTutor } from "./GuidedTutor";
 import { normalizeSizes, type PaneConstraint } from "@/lib/workspace/pane-sizes";
 
 const EditorPane = dynamic(() => import("./EditorPane").then((m) => m.EditorPane), {
@@ -188,11 +187,7 @@ export function WorkspaceShell({ question }: WorkspaceShellProps) {
 
   const problemContent = <ProblemPane question={question} />;
   const editorContent = <EditorPane question={question} fullscreen={fullscreen} onToggleFullscreen={toggleFullscreen} />;
-  const tutorContent = question.voiceReady ? (
-    <GuidedTutor question={question} />
-  ) : (
-    <TutorPane question={question} />
-  );
+  const tutorContent = <TutorPane question={question} />;
 
   if (mode === "single") {
     return (
