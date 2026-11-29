@@ -1,26 +1,107 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Mochi } from "@/components/mascot/Mochi";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Question } from "@/lib/content/schema";
 import { hintCard, MAX_HINT_LEVEL, nextHintLevel } from "@/lib/tutor/hints";
+import { route } from "@/lib/tutor/router";
+import { createSession, executeIntent, type TutorSession } from "@/lib/tutor/tools";
+import { assembleContext } from "@/lib/tutor/context";
+import { guardReply, SAFE_CARD } from "@/lib/tutor/leak-guard";
+import { SYSTEM_PROMPT, OUTPUT_LIMITS } from "@/lib/tutor/prompts";
+import { ensureEngine, EngineUnavailable, type LLMChatMessage } from "@/lib/llm/engine";
+import { persistMode, resolveDeviceTier, type TutorMode } from "@/lib/llm/deviceTier";
 
-const STEPS = ["Read", "Think", "Code"] as const;
+const MODEL_INTENTS = new Set(["chit_chat", "user_asks_concept"]);
 
-/**
- * Tutor pane — Phase 3 static mode. When the LLM engine is unavailable (no
- * WebGPU / model not downloaded / declined), the pane renders the hint ladder
- * verbatim from the question JSON, one card at a time, with a text-only
- * notice. It never shows a dead pane.
- */
 export function TutorPane({ question }: { question: Question }) {
+  const [mode, setMode] = useState<TutorMode>(() => resolveDeviceTier().mode);
+  const engineRef = useRef<Awaited<ReturnType<typeof ensureEngine>> | null>(null);
+
   const [level, setLevel] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [ended, setEnded] = useState(false);
+  const [turns, setTurns] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const nextHint = () => setLevel((l) => nextHintLevel(l));
+  const fallbackStatic = () => {
+    persistMode("static");
+    setMode("static");
+  };
+
+  const pushAssistant = (content: string) => {
+    setTurns((t) => [...t, { role: "assistant", content }]);
+  };
+
+  const handleIntent = async (text: string, session: TutorSession) => {
+    const decision = route({
+      question,
+      userText: text,
+      hintLevel: session.hintLevel,
+      stuckMs: 0,
+      verdict: null,
+      isFirstTurn: turns.length === 0 && session.hintLevel === 0,
+    });
+
+    if (MODEL_INTENTS.has(decision.intent) && mode === "llm") {
+      try {
+        if (!engineRef.current) engineRef.current = await ensureEngine();
+        const context = assembleContext({
+          question,
+          hintLevel: session.hintLevel,
+          lastTurns: turns.slice(-2),
+          codeExcerpt: "",
+          verdict: null,
+        });
+        const prompt = `${SYSTEM_PROMPT}\n\n${context}\n\nStudent: ${text}\nMochi:`;
+        const reply = await engineRef.current.generate(
+          [{ role: "user", content: prompt }] as LLMChatMessage[],
+          { ...OUTPUT_LIMITS, stop: [...OUTPUT_LIMITS.stop] },
+        );
+        const guarded = guardReply(reply, [], revealed);
+        pushAssistant(guarded.blocked ? (guarded.safeCard ?? SAFE_CARD) : reply.trim());
+        return;
+      } catch (error) {
+        if (error instanceof EngineUnavailable) fallbackStatic();
+        // fall through to deterministic tool
+      }
+    }
+
+    const result = executeIntent(decision.intent, {
+      question,
+      session,
+      verdict: null,
+      userText: text,
+      lang: "cpp",
+    });
+    setLevel(result.session.hintLevel);
+    pushAssistant(result.reply);
+    if (result.card === "confirm-solution") setConfirming(true);
+    if (result.card === "solution") setRevealed(true);
+    if (result.card === "end") setEnded(true);
+  };
+
+  const send = async () => {
+    const text = draft.trim();
+    if (!text || busy || ended) return;
+    setDraft("");
+    setTurns((t) => [...t, { role: "user", content: text }]);
+    setBusy(true);
+    try {
+      await handleIntent(text, { ...createSession(), hintLevel: level, revealConfirmed: revealed });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const nextHint = async () => {
+    const next = nextHintLevel(level);
+    await handleIntent("i need a hint", { ...createSession(), hintLevel: level, revealConfirmed: revealed });
+    setLevel((l) => Math.max(l, next));
+  };
 
   const askReveal = () => {
     if (confirming) {
@@ -36,6 +117,7 @@ export function TutorPane({ question }: { question: Question }) {
     setLevel(0);
     setConfirming(false);
     setRevealed(false);
+    setTurns([]);
   };
 
   const currentHint = level > 0 ? hintCard(question, level) : null;
@@ -48,7 +130,7 @@ export function TutorPane({ question }: { question: Question }) {
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">Mochi</p>
             <p className="truncate text-[11px] text-muted-foreground">
-              Patient · asks before telling
+              {mode === "llm" ? "model-powered" : "text-only mode"}
             </p>
           </div>
           <span className="ml-auto flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[11px] text-muted-foreground">
@@ -57,32 +139,26 @@ export function TutorPane({ question }: { question: Question }) {
           </span>
         </header>
 
-        <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
-          {STEPS.map((step, i) => (
+        <div className="meow-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          {mode === "static" && (
+            <div className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
+              Mochi is in text-only mode — the hint ladder works fully offline.
+            </div>
+          )}
+
+          {turns.map((turn, i) => (
             <div
-              key={step}
+              key={i}
               className={
-                "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] " +
-                (i === 0 ? "bg-surface-2 text-foreground" : "text-muted-foreground")
+                "mb-2 rounded-xl px-3 py-2 text-[13px] leading-relaxed " +
+                (turn.role === "user"
+                  ? "ml-8 bg-surface-2 text-foreground"
+                  : "mr-8 border border-border bg-surface text-foreground/90")
               }
             >
-              <span
-                className={
-                  "flex size-4 items-center justify-center rounded-full text-[10px] " +
-                  (i === 0 ? "bg-accent text-primary-foreground" : "bg-surface-2")
-                }
-              >
-                {i + 1}
-              </span>
-              {step}
+              {turn.content}
             </div>
           ))}
-        </div>
-
-        <div className="meow-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4">
-          <div className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
-            Mochi is in text-only mode — the hint ladder works fully offline.
-          </div>
 
           <div className="rounded-xl border border-border bg-surface-2/50 p-4">
             <div className="flex items-center gap-2">
@@ -91,7 +167,6 @@ export function TutorPane({ question }: { question: Question }) {
                 {ended ? "lesson ended" : level === 0 ? "welcome" : `hint ${level}`}
               </span>
             </div>
-
             <p data-tutor-card className="mt-3 text-[13px] leading-relaxed text-foreground/90">
               {ended
                 ? "Great session. You can restart it any time."
@@ -104,11 +179,36 @@ export function TutorPane({ question }: { question: Question }) {
         </div>
 
         <div className="shrink-0 border-t border-border px-3 py-3">
+          {mode === "llm" && (
+            <div className="mb-3 flex items-center gap-2">
+              <input
+                type="text"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void send();
+                }}
+                placeholder="Ask Mochi anything…"
+                data-tutor-input
+                className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              />
+              <button
+                type="button"
+                onClick={() => void send()}
+                disabled={busy || ended}
+                data-tutor-send
+                className="flex size-9 items-center justify-center rounded-lg bg-accent text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+              >
+                ➤
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               data-tutor-next-hint
-              onClick={nextHint}
+              onClick={() => void nextHint()}
               disabled={ended || level >= MAX_HINT_LEVEL}
               className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
             >

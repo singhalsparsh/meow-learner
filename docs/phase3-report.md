@@ -12,10 +12,12 @@
 2. **Device tiering** (`src/lib/llm/deviceTier.ts`) — potato/lite/standard with
    WebGPU/deviceMemory/cores detection, persisted, user-overridable;
    TutorMode `static` when no WebGPU. `resolveDeviceTier()` is the single gate.
-3. **Engine adapter** (`src/lib/llm/engine.ts`) — lazy WebLLM, `EngineUnavailable`
-   → static fallback, idle unload after 10 min. The `@mlc-ai/web-llm` package
-   is NOT installed in this offline sandbox: the engine path compiles (ambient
-   types) and degrades cleanly; devices install it to run the model.
+3. **Engine adapter** (`src/lib/llm/engine.ts`) — lazy WebLLM
+   (`@mlc-ai/web-llm@0.2.89` installed), `CreateWebWorkerMLCEngine` with a real
+   worker handler, `EngineUnavailable` → static fallback, idle unload after
+   10 min, cached 20-token tokens/sec probe. `requestPersistentStorage()` is
+   available for the wake flow. Model URL comes from the pinned web-llm
+   manifest (upstream Hugging Face MLC artifact).
 4. **Tutor core** (`src/lib/tutor/`): `prompts.ts`, `router.ts` (9 intents,
    stuck timer 45 s, verdict arrival), `tools.ts` (hint ladder, explain failure,
    confirm-guarded reveal, end lesson, notes), `context.ts` (~900-token
@@ -34,7 +36,8 @@
 | `pnpm typecheck` | 0 errors |
 | `pnpm lint` | 0 errors |
 | `pnpm test` | 72/72 pass (14 files) |
-| `pnpm build` | green |
+| `pnpm build` | green (incl. web-llm worker chunk) |
+| new dependency | `@mlc-ai/web-llm@0.2.89` (only in the worker chunk, never the initial bundle) |
 | `pnpm check:boundary` | green (88 files) |
 | e2e judge (prod) | C++ 6/6 + C 6/6 pass (38.7s) |
 | e2e tutor (prod) | static lesson flow pass (6.3s) |

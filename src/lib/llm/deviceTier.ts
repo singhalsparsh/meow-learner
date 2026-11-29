@@ -71,6 +71,18 @@ export function persistMode(mode: TutorMode): void {
   }
 }
 
+/** Request persistent storage (called when the user wakes Mochi). */
+export async function requestPersistentStorage(): Promise<boolean> {
+  try {
+    if (navigator.storage && typeof navigator.storage.persist === "function") {
+      return await navigator.storage.persist();
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
 /** Resolve the effective device tier, honoring persisted choice/user override. */
 export function resolveDeviceTier(): { tier: DeviceTier | null; mode: TutorMode } {
   const persistedMode = readPersistedMode();

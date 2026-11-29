@@ -27,6 +27,7 @@
     "@codemirror/view": "^6.44.2",
     "@lezer/highlight": "^1.2.5",
     "@live-codes/clang-wasm": "^0.3.0",
+    "@mlc-ai/web-llm": "^0.2.89",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "dexie": "^4.4.7",

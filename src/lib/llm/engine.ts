@@ -1,11 +1,11 @@
 /**
- * Phase 3 §2 — WebLLM engine adapter.
+ * Phase 3 §2 — WebLLM engine adapter (real).
  *
  * Lazy only: nothing here is in the initial bundle; `ensureEngine()` is called
- * only after the user explicitly wakes Mochi. If WebGPU / the web-llm package
- * / the model download is unavailable, we throw EngineUnavailable and the tutor
- * falls back to TutorMode 'static'. The model lives upstream on Hugging Face
- * (MLC prebuilt artifacts, pinned commit), never on our origin.
+ * only after the user explicitly wakes Mochi. If WebGPU / the web-llm model
+ * download is unavailable, we throw EngineUnavailable and the tutor falls back
+ * to TutorMode 'static'. The model lives upstream on Hugging Face (MLC
+ * prebuilt artifacts from the pinned web-llm manifest), never on our origin.
  */
 export interface LLMChatMessage {
   role: "user" | "assistant";
@@ -23,6 +23,8 @@ export interface LLMEngine {
   generate(messages: LLMChatMessage[], options: LLMGenerateOptions): Promise<string>;
   interrupt(): void;
   unload(): Promise<void>;
+  /** Best-effort tokens/sec of the last measured probe (0 when unknown). */
+  lastTokensPerSec: number;
 }
 
 export class EngineUnavailable extends Error {
@@ -33,6 +35,7 @@ export class EngineUnavailable extends Error {
 }
 
 const IDLE_UNLOAD_MS = 10 * 60 * 1000;
+const PROBE_PROMPT = "Say the numbers one two three four five six seven eight nine ten.";
 
 let engine: LLMEngine | null = null;
 let enginePromise: Promise<LLMEngine> | null = null;
@@ -48,38 +51,71 @@ function scheduleIdleUnload() {
   }, IDLE_UNLOAD_MS);
 }
 
+interface ModelEntry {
+  model?: string;
+  model_id?: string;
+}
+
+function pickModelEntry(list: readonly ModelEntry[]): ModelEntry {
+  const match =
+    list.find((m) => String(m.model ?? "").includes("Qwen2.5-0.5B-Instruct-q4f16_1-MLC")) ??
+    list.find((m) => String(m.model ?? "").includes("Qwen2.5-0.5B-Instruct"));
+  if (match) return match;
+  throw new EngineUnavailable("No small Qwen2.5 model found in the web-llm manifest.");
+}
+
 async function createEngine(): Promise<LLMEngine> {
-  const { CreateWebWorkerMLCEngine } = await import("@mlc-ai/web-llm");
-  const worker = new Worker(new URL("./llm.worker.mjs", import.meta.url));
-  const engineHandle = new CreateWebWorkerMLCEngine(worker, {
-    model_list: [
-      {
-        model: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
-        model_id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
-        model_lib:
-          "https://huggingface.co/mlc-ai/Qwen2.5-0.5B-Instruct-q4f16_1-MLC/resolve/<commit-sha>/Qwen2.5-0.5B-Instruct-q4f16_1.wasm",
-        // weight shards are discovered by WebLLM from the same HF repo's
-        // ndarray-cache.json (also pinned to <commit-sha>).
-      },
-    ],
-  });
+  const { CreateWebWorkerMLCEngine, prebuiltAppConfig } = await import("@mlc-ai/web-llm");
+  const worker = new Worker(new URL("./llm.worker.mjs", import.meta.url), { type: "module" });
+  const manifest = prebuiltAppConfig as unknown as { model_list?: ModelEntry[] };
+  const entry = pickModelEntry(manifest.model_list ?? []);
+
+  const handle = await CreateWebWorkerMLCEngine(worker, String(entry.model_id ?? entry.model));
+
+  let lastTokensPerSec = 0;
+
+  const complete = async (messages: LLMChatMessage[], options: LLMGenerateOptions) => {
+    const response = await handle.chat.completions.create({
+      messages: messages as never,
+      temperature: options.temperature,
+      top_p: options.topP,
+      max_tokens: options.maxTokens,
+      stop: options.stop,
+    } as never);
+    return (response.choices?.[0]?.message?.content as string | undefined) ?? "";
+  };
+
+  const probe = async () => {
+    try {
+      const started = performance.now();
+      const out = await complete([{ role: "user", content: PROBE_PROMPT }], {
+        maxTokens: 20,
+        temperature: 0.3,
+        topP: 0.9,
+        stop: ["\n\n"],
+      });
+      const tokens = Math.max(1, Math.ceil(out.length / 4));
+      lastTokensPerSec = tokens / ((performance.now() - started) / 1000);
+    } catch {
+      lastTokensPerSec = 0;
+    }
+  };
 
   return {
+    lastTokensPerSec: 0,
     async generate(messages, options) {
-      return engineHandle.generate(messages, {
-        temperature: options.temperature,
-        top_p: options.topP,
-        max_tokens: options.maxTokens,
-        stop: options.stop,
-        stream_interval: 30,
-      });
+      if (lastTokensPerSec === 0) await probe();
+      return complete(messages, options);
     },
     interrupt() {
-      engineHandle.interruptGenerate();
+      handle.interruptGenerate();
     },
     async unload() {
-      await engineHandle.unload();
-      worker.terminate();
+      try {
+        await handle.unload();
+      } finally {
+        worker.terminate();
+      }
     },
   };
 }
@@ -96,9 +132,7 @@ export async function ensureEngine(): Promise<LLMEngine> {
     })
     .catch((error) => {
       enginePromise = null;
-      throw new EngineUnavailable(
-        error instanceof Error ? error.message : String(error),
-      );
+      throw new EngineUnavailable(error instanceof Error ? error.message : String(error));
     });
   return enginePromise;
 }

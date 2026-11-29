@@ -1,9 +1,8 @@
-// WebLLM engine worker (stub). The real engine worker is provided by the
-// @mlc-ai/web-llm package on devices where the model runs; this placeholder
-// keeps the build self-contained and makes engine absence fail gracefully.
+// WebLLM engine worker — real handler from @mlc-ai/web-llm.
+import { WebWorkerMLCEngineHandler } from "@mlc-ai/web-llm";
+
+const handler = new WebWorkerMLCEngineHandler();
+
 self.onmessage = (event) => {
-  const message = event.data;
-  if (message?.type === "ping") {
-    self.postMessage({ type: "pong" });
-  }
+  handler.onmessage(event);
 };
