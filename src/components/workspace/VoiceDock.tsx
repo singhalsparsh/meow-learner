@@ -177,12 +177,14 @@ export function VoiceDock({ question }: { question: Question }) {
     });
     if (!rec) return;
     recRef.current = rec;
-    try {
-      rec.start();
-      setListening(true);
-    } catch {
-      setListening(false);
-    }
+    window.setTimeout(() => {
+      try {
+        rec.start();
+        setListening(true);
+      } catch {
+        setListening(false);
+      }
+    }, 0);
     return () => rec.abort();
   }, []);
 
