@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mochi } from "@/components/mascot/Mochi";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Question } from "@/lib/content/schema";
@@ -11,6 +11,7 @@ import { SYSTEM_PROMPT, OUTPUT_LIMITS } from "@/lib/tutor/prompts";
 import { ensureEngine, EngineUnavailable, type EngineProgress, type LLMChatMessage } from "@/lib/llm/engine";
 import { detectDeviceProfile, persistMode, requestPersistentStorage, resolveDeviceTier, type TutorMode } from "@/lib/llm/deviceTier";
 import { useJudgeStore } from "@/stores/judge";
+import { useSessionStore } from "@/stores/session";
 
 export function TutorPane({ question }: { question: Question }) {
   const [mode, setMode] = useState<TutorMode>(() => resolveDeviceTier().mode);
@@ -49,6 +50,9 @@ export function TutorPane({ question }: { question: Question }) {
 
   const snapshot = useJudgeStore((s) => s.snapshot);
   const outcomes = useJudgeStore((s) => s.outcomes);
+  const propose = useJudgeStore((s) => s.propose);
+  const tutorSelection = useSessionStore((s) => s.tutorSelection);
+  const clearTutorSelection = useSessionStore((s) => s.clearTutorSelection);
   const lastOutcome = outcomes.length > 0 ? outcomes[outcomes.length - 1]! : null;
 
   const pushAssistant = (content: string) => {
@@ -161,6 +165,20 @@ export function TutorPane({ question }: { question: Question }) {
     }
   };
 
+  const handledSelectionRef = useRef<string | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!tutorSelection || handledSelectionRef.current === tutorSelection) return;
+    handledSelectionRef.current = tutorSelection;
+    const ask = `About this selected code — explain it or point out problems:\n${tutorSelection.slice(0, 800)}`;
+    window.setTimeout(() => {
+      setTurns((t) => [...t, { role: "user", content: ask }]);
+      setBusy(true);
+      void respondWithModel(ask).finally(() => setBusy(false));
+    }, 0);
+    clearTutorSelection();
+  }, [tutorSelection, clearTutorSelection]);
+
   const send = async () => {
     const text = draft.trim();
     if (!text || busy || ended || !engineReady) return;
@@ -186,6 +204,7 @@ export function TutorPane({ question }: { question: Question }) {
     if (confirming) {
       setRevealed(true);
       setConfirming(false);
+      propose({ lang: "cpp", source: question.solution.code.cpp });
     } else {
       setConfirming(true);
     }

@@ -16,6 +16,11 @@ interface JudgeSnapshot {
   source: string;
 }
 
+export interface CodeProposal {
+  lang: Lang;
+  source: string;
+}
+
 interface JudgeState {
   status: JudgeStatus;
   mode: JudgeMode | null;
@@ -29,7 +34,10 @@ interface JudgeState {
   totalCompileMs: number;
   totalRunMs: number;
   snapshot: JudgeSnapshot;
+  proposal: CodeProposal | null;
   setSnapshot: (lang: Lang, source: string) => void;
+  propose: (proposal: CodeProposal) => void;
+  resolveProposal: (accept: boolean) => void;
   launch: (mode: JudgeMode, question: Question, userId: string) => Promise<void>;
   reset: () => void;
 }
@@ -47,7 +55,17 @@ export const useJudgeStore = create<JudgeState>((set, get) => ({
   totalCompileMs: 0,
   totalRunMs: 0,
   snapshot: { lang: null, source: "" },
+  proposal: null,
   setSnapshot: (lang, source) => set((state) => ({ snapshot: { ...state.snapshot, lang, source } })),
+  propose: (proposal) => set({ proposal }),
+  resolveProposal: (accept) =>
+    set((state) => ({
+      proposal: accept
+        ? null
+        : state.proposal
+          ? null
+          : null,
+    })),
   launch: async (mode, question, userId) => {
     const { status, snapshot } = get();
     if (status === "warming" || status === "compiling" || status === "running") return;
@@ -167,5 +185,6 @@ export const useJudgeStore = create<JudgeState>((set, get) => ({
       totalMs: 0,
       totalCompileMs: 0,
       totalRunMs: 0,
+      proposal: null,
     }),
 }));

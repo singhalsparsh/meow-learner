@@ -6,11 +6,14 @@ interface SessionState {
   xp: number;
   tutorOpen: boolean;
   tutorRequestId: number;
+  tutorSelection: string | null;
   setCurrentQuestionId: (questionId: string | null) => void;
   setLocalOnly: (localOnly: boolean) => void;
   addXp: (gain: number) => void;
   setTutorOpen: (open: boolean) => void;
   requestTutor: () => void;
+  requestTutorSelection: (text: string) => void;
+  clearTutorSelection: () => void;
 }
 
 /**
@@ -25,9 +28,12 @@ export const useSessionStore = create<SessionState>((set) => ({
   xp: 0,
   tutorOpen: false,
   tutorRequestId: 0,
+  tutorSelection: null,
   setCurrentQuestionId: (currentQuestionId) => set({ currentQuestionId }),
   setLocalOnly: (localOnly) => set({ localOnly }),
   addXp: (gain) => set((state) => ({ xp: state.xp + gain })),
   setTutorOpen: (tutorOpen) => set({ tutorOpen }),
   requestTutor: () => set((state) => ({ tutorRequestId: state.tutorRequestId + 1 })),
+  requestTutorSelection: (text) => set({ tutorSelection: text }),
+  clearTutorSelection: () => set({ tutorSelection: null }),
 }));

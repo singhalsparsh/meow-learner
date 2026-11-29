@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { EditorState, Compartment } from "@codemirror/state";
 import {
   EditorView,
@@ -66,6 +66,7 @@ export interface CodeEditorProps {
   onChange: (next: string) => void;
   onRun?: () => void;
   onSave?: () => void;
+  onAskSelection?: (text: string) => void;
   readOnly?: boolean;
   placeholderText?: string;
   fontSize?: number;
@@ -86,6 +87,7 @@ export function CodeEditor({
   onChange,
   onRun,
   onSave,
+  onAskSelection,
   readOnly = false,
   placeholderText,
   fontSize = 13.5,
@@ -94,11 +96,14 @@ export function CodeEditor({
   const viewRef = useRef<EditorView | null>(null);
   const onRunRef = useRef(onRun);
   const onSaveRef = useRef(onSave);
+  const onAskSelectionRef = useRef(onAskSelection);
+  const [selectedText, setSelectedText] = useState("");
 
   useEffect(() => {
     onRunRef.current = onRun;
     onSaveRef.current = onSave;
-  }, [onRun, onSave]);
+    onAskSelectionRef.current = onAskSelection;
+  }, [onRun, onSave, onAskSelection]);
 
   // The editor (and its full extension list) is created once, on mount. The
   // keymap handlers touch the handler refs only at key time, never during
@@ -151,6 +156,10 @@ export function CodeEditor({
           if (update.docChanged && !readOnly) {
             onChange(update.state.doc.toString());
           }
+          if (update.selectionSet || update.docChanged) {
+            const sel = update.state.selection.main;
+            setSelectedText(sel.empty ? "" : update.state.sliceDoc(sel.from, sel.to));
+          }
         }),
         langCompartment.of(languageExtension(language)),
         readOnlyCompartment.of(EditorState.readOnly.of(readOnly)),
@@ -189,13 +198,23 @@ export function CodeEditor({
 
   return (
     <div className="h-full p-3">
-      <div className="h-full overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
+      <div className="relative h-full overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
         <div
           ref={hostRef}
           className="h-full"
           aria-label="Code editor"
           style={{ "--cm-font-size": `${fontSize}px` } as CSSProperties}
         />
+        {selectedText && onAskSelection && (
+          <button
+            type="button"
+            onClick={() => onAskSelection(selectedText)}
+            data-ask-mochi
+            className="absolute right-3 top-3 z-10 rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-sm transition-colors hover:bg-accent/15"
+          >
+            Ask Mochi
+          </button>
+        )}
       </div>
     </div>
   );

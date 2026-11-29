@@ -10,6 +10,7 @@ import type { Question } from "@/lib/content/schema";
 import type { Lang } from "@/lib/runtime/types";
 import { CodeEditor } from "@/components/editor/CodeEditor";
 import { useJudgeStore } from "@/stores/judge";
+import { useSessionStore } from "@/stores/session";
 import { JudgeConsole } from "./JudgeConsole";
 
 // Python runtime is disabled in this build (unverified in the prod bundle);
@@ -59,6 +60,9 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
   const [consoleOpen, setConsoleOpen] = useState(true);
   const setSnapshot = useJudgeStore((state) => state.setSnapshot);
   const resetJudge = useJudgeStore((state) => state.reset);
+  const proposal = useJudgeStore((state) => state.proposal);
+  const resolveProposal = useJudgeStore((state) => state.resolveProposal);
+  const requestTutorSelection = useSessionStore((state) => state.requestTutorSelection);
 
   // Publish the current language+source to the judge store (Run/Submit buttons
   // live in the title row, above this pane).
@@ -147,6 +151,14 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
     setSource(starterFor(starterMode, question.starterCode[lang]));
     setSaveState("saving");
   }, [lang, starterMode, question.starterCode, flushSave]);
+
+  const acceptProposal = useCallback(() => {
+    if (!proposal) return;
+    setLang(proposal.lang);
+    setSource(proposal.source);
+    setSaveState("saving");
+    resolveProposal(true);
+  }, [proposal, resolveProposal]);
 
   const copySource = useCallback(async () => {
     try {
@@ -269,6 +281,30 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
         </div>
       </div>
 
+      {proposal && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-border bg-surface-2 px-3 py-2">
+          <span className="text-xs text-muted-foreground">
+            Mochi proposes a solution ({proposal.lang === "cpp" ? "C++" : "C"})
+          </span>
+          <button
+            type="button"
+            onClick={acceptProposal}
+            data-proposal-accept
+            className="ml-auto rounded-lg bg-accent px-3 py-1 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
+          >
+            Accept
+          </button>
+          <button
+            type="button"
+            onClick={() => resolveProposal(false)}
+            data-proposal-deny
+            className="rounded-lg border border-border px-3 py-1 text-xs text-foreground transition-colors hover:bg-surface"
+          >
+            Deny
+          </button>
+        </div>
+      )}
+
       {/* Editor fills the remaining space */}
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="h-full min-h-[420px]">
@@ -277,6 +313,7 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
             value={source}
             onChange={handleSourceChange}
             onSave={flushSave}
+            onAskSelection={requestTutorSelection}
             fontSize={fontSize}
           />
         </div>

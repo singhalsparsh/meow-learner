@@ -95,12 +95,14 @@ function assertUpstreamOnly(entry: ModelEntry): void {
 }
 
 function pickModelEntry(list: readonly ModelEntry[]): ModelEntry {
+  // Coding-first preference: DeepSeek-R1-Distill-Qwen-1.5B (q4f16_1) is the
+  // best available coding model in the manifest; fall back to smaller models.
   const matches = [
-    "SmolLM2-360M-Instruct-q0f16-MLC",
-    "SmolLM2-360M-Instruct-q0f32-MLC",
-    "SmolLM2-360M-Instruct-q4f16_1-MLC",
+    "DeepSeek-R1-Distill-Qwen-1.5B-q4f16_1-MLC",
     "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
     "Qwen2.5-0.5B-Instruct",
+    "SmolLM2-360M-Instruct-q0f16-MLC",
+    "SmolLM2-360M-Instruct-q0f32-MLC",
   ];
   for (const needle of matches) {
     const match = list.find((m) => String(m.model ?? "").includes(needle));
