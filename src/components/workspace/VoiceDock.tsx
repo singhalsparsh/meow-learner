@@ -189,48 +189,7 @@ export function VoiceDock({ question }: { question: Question }) {
     );
   }, [outcomes, judgeMode]);
 
-  // Voice input (optional) — start listening when available.
-  useEffect(() => {
-    const rec = createRec((text) => acceptUser(text));
-    if (!rec) return;
-    recRef.current = rec;
 
-    let restartTimer: ReturnType<typeof setTimeout> | null = null;
-    const scheduleRestart = () => {
-      if (restartTimer !== null) clearTimeout(restartTimer);
-      restartTimer = setTimeout(() => {
-        if (muted) return;
-        try {
-          rec.start();
-          setListening(true);
-        } catch {
-          setListening(false);
-        }
-      }, 600);
-    };
-    rec.onerror = () => {
-      setListening(false);
-      scheduleRestart();
-    };
-    rec.onend = () => {
-      setListening(false);
-      scheduleRestart();
-    };
-
-    window.setTimeout(() => {
-      setHasRec(true);
-      try {
-        rec.start();
-        setListening(true);
-      } catch {
-        setListening(false);
-      }
-    }, 0);
-    return () => {
-      if (restartTimer !== null) clearTimeout(restartTimer);
-      rec.abort();
-    };
-  }, []);
 
   const toggleMute = () => {
     const next = !muted;
@@ -308,6 +267,49 @@ export function VoiceDock({ question }: { question: Question }) {
       index += 1;
     }, 90_000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  // Voice input (optional) — start listening when available.
+  useEffect(() => {
+    const rec = createRec((text) => acceptUser(text));
+    if (!rec) return;
+    recRef.current = rec;
+
+    let restartTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRestart = () => {
+      if (restartTimer !== null) clearTimeout(restartTimer);
+      restartTimer = setTimeout(() => {
+        if (muted) return;
+        try {
+          rec.start();
+          setListening(true);
+        } catch {
+          setListening(false);
+        }
+      }, 600);
+    };
+    rec.onerror = () => {
+      setListening(false);
+      scheduleRestart();
+    };
+    rec.onend = () => {
+      setListening(false);
+      scheduleRestart();
+    };
+
+    window.setTimeout(() => {
+      setHasRec(true);
+      try {
+        rec.start();
+        setListening(true);
+      } catch {
+        setListening(false);
+      }
+    }, 0);
+    return () => {
+      if (restartTimer !== null) clearTimeout(restartTimer);
+      rec.abort();
+    };
   }, []);
 
   const submit = async () => {
