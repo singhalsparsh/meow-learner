@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { writeFile, mkdir } from "node:fs/promises";
+import { writeFile, mkdir, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { QuestionSchema } from "@/lib/content/schema";
 
@@ -22,6 +22,42 @@ function toFile(question: unknown) {
   if (!slug) return { ok: false as const, error: "slug is required" };
   const payload = { ...q, id: slug, slug };
   return { ok: true as const, slug, payload };
+}
+
+export async function GET(request: Request) {
+  try {
+    await mkdir(QUESTIONS_DIR, { recursive: true });
+    const url = new URL(request.url);
+    const slug = url.searchParams.get("slug");
+    if (slug) {
+      const filePath = path.join(QUESTIONS_DIR, `${sanitizeSlug(slug)}.json`);
+      const raw = JSON.parse(await readFile(filePath, "utf8"));
+      return NextResponse.json({ ok: true, question: raw });
+    }
+    const files = (await readdir(QUESTIONS_DIR)).filter((f) => f.endsWith(".json"));
+    const questions = [];
+    for (const file of files) {
+      try {
+        const raw = JSON.parse(await readFile(path.join(QUESTIONS_DIR, file), "utf8"));
+        questions.push({
+          id: raw.id,
+          slug: raw.slug,
+          title: raw.title,
+          difficulty: raw.difficulty,
+          topics: raw.topics ?? [],
+        });
+      } catch {
+        // skip malformed files
+      }
+    }
+    questions.sort((a, b) => String(a.title).localeCompare(String(b.title)));
+    return NextResponse.json({ ok: true, questions });
+  } catch (error) {
+    return NextResponse.json(
+      { ok: false, error: error instanceof Error ? error.message : String(error) },
+      { status: 500 },
+    );
+  }
 }
 
 export async function POST(request: Request) {
