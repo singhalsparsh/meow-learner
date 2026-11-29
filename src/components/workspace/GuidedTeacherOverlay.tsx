@@ -50,17 +50,13 @@ function pickVoice(choice: VoiceChoice): SpeechSynthesisVoice | null {
   if (choice === "google") {
     return (
       voices.find((v) => !v.localService && v.name.includes("Google") && isEnglish(v)) ??
-      voices.find((v) => !v.localService && v.name.includes("Google")) ??
       voices.find((v) => isEnglish(v)) ??
-      voices[0] ??
       null
     );
   }
   return (
     voices.find((v) => v.localService && isEnglish(v)) ??
-    voices.find((v) => v.localService) ??
     voices.find((v) => isEnglish(v)) ??
-    voices[0] ??
     null
   );
 }
