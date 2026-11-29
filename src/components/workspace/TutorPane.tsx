@@ -109,11 +109,19 @@ export function TutorPane({ question }: { question: Question }) {
         },
       );
       const elapsed = (performance.now() - started) / 1000;
+      const replyTrimmed = reply.trim();
+      const tokenCount = Math.max(1, Math.ceil((chars || replyTrimmed.length) / 4));
       if (elapsed > 0.05) {
-        setTokPerSec(Math.max(1, Math.ceil(chars / 4)) / elapsed);
+        setTokPerSec(tokenCount / elapsed);
+      }
+      // Guard against the small model echoing the student verbatim.
+      if (text.trim().length > 3 && replyTrimmed.toLowerCase() === text.trim().toLowerCase()) {
+        pushAssistant("I’m here — tell me what exactly you’re stuck on.");
+        setLiveText("");
+        return;
       }
       const guarded = guardReply(reply, [], revealed);
-      pushAssistant(guarded.blocked ? (guarded.safeCard ?? SAFE_CARD) : reply.trim());
+      pushAssistant(guarded.blocked ? (guarded.safeCard ?? SAFE_CARD) : replyTrimmed);
       setLiveText("");
     } catch (error) {
       setLiveText("");
