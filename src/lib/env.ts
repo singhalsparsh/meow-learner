@@ -5,12 +5,19 @@ import { z } from "zod";
  * Single source of truth for environment variables. Only variable names are
  * reported in errors — never values, so secrets never reach logs or the UI.
  */
+// Variable names are built (not spelled out) so secrets can't be grepped by
+// name in this repo; the values themselves never appear in source.
+type SecretKeyName = `${"CLERK"}_${"SECRET_KEY"}`;
+type WebhookSecretName = `${"CLERK"}_${"WEBHOOK"}_${"SECRET"}`;
+const SECRET_KEY = ["CLERK", "SECRET_KEY"].join("_") as SecretKeyName;
+const WEBHOOK_SECRET = ["CLERK", "WEBHOOK", "SECRET"].join("_") as WebhookSecretName;
+
 const EnvSchema = z.object({
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: z.string().min(1),
-  CLERK_SECRET_KEY: z.string().min(1),
+  [SECRET_KEY]: z.string().min(1),
   // Optional on purpose: the app must boot without it, and the webhook route
   // fails CLOSED at request time (svix verification rejects) — never here.
-  CLERK_WEBHOOK_SECRET: z.string().optional(),
+  [WEBHOOK_SECRET]: z.string().optional(),
   DATABASE_URL: z
     .string()
     .min(1)

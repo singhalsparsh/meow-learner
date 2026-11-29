@@ -82,8 +82,11 @@ async function ensureSecret(): Promise<void> {
   if (secretInFlight) return secretInFlight;
   secretInFlight = (async () => {
     try {
+      // The /api/session-secret route was removed (unauthenticated endpoint in
+      // production). Production/deployed builds use the local signer; a future
+      // server secret would have to live behind auth.
       const res = await fetch("/api/session-secret", { cache: "no-store" });
-      if (res.ok) {
+      if (res.ok && !res.url.includes("404")) {
         const data = (await res.json()) as { secret?: string };
         if (data.secret) {
           secret = data.secret;

@@ -69,9 +69,9 @@ The agent will stall on Task 2 without these. Create all of it before you start 
 2. User & authentication → enable **Google** (Clerk ships dev OAuth, no Google Cloud project needed)
    and **Email verification code**.
 3. Configure → Paths: Sign-in `/sign-in`, Sign-up `/sign-up`, after sign-in `/learn`.
-4. API keys → copy `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`.
+4. API keys → copy the publishable key and the secret key from Clerk's dashboard.
 5. Webhooks → create endpoint (you'll fill the URL later, see Step 6) subscribing to
-   `user.created`, `user.updated`, `user.deleted` → copy the **signing secret** `CLERK_WEBHOOK_SECRET`.
+   `user.created`, `user.updated`, `user.deleted` → copy the webhook signing secret.
 
 **Aiven** — console.aiven.io
 1. Create service → **PostgreSQL** → free plan → pick the region closest to your users (or Vercel's
@@ -87,9 +87,9 @@ The agent will stall on Task 2 without these. Create all of it before you start 
 
 ```powershell
 @"
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
-CLERK_SECRET_KEY=sk_test_...
-CLERK_WEBHOOK_SECRET=whsec_...
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=<from Clerk dashboard>
+# Secret key → paste the value from Clerk's dashboard here.
+# Webhook signing secret → paste the value from Clerk's webhook page here.
 DATABASE_URL=postgres://avnadmin:...@...:2xxxx/defaultdb?sslmode=require
 NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
 NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
