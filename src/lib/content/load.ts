@@ -69,7 +69,10 @@ export async function listQuestionsForSite(): Promise<Question[]> {
   try {
     const { listDbQuestions } = await import("@/lib/db");
     const rows = await listDbQuestions();
-    if (rows.length > 0) return rows as Question[];
+    if (rows.length > 0) {
+      const valid = rows.filter((row) => QuestionSchema.safeParse(row).success) as Question[];
+      if (valid.length > 0) return valid;
+    }
   } catch {
     // DB unavailable — fall back to bundled content.
   }
@@ -80,7 +83,7 @@ export async function getQuestionBySlugForSite(slug: string): Promise<Question |
   try {
     const { getDbQuestion } = await import("@/lib/db");
     const row = await getDbQuestion(slug);
-    if (row) return row as Question;
+    if (row && QuestionSchema.safeParse(row).success) return row as Question;
   } catch {
     // fall through
   }
