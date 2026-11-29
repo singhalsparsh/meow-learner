@@ -120,6 +120,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => never)
 }
 
 const ENGINE_INIT_TIMEOUT_MS = 120_000;
+const GENERATION_TIMEOUT_MS = 60_000;
 
 async function createEngine(onProgress?: (p: EngineProgress) => void): Promise<LLMEngine> {
   const { CreateWebWorkerMLCEngine, prebuiltAppConfig } = await import("@mlc-ai/web-llm");
@@ -190,8 +191,20 @@ async function createEngine(onProgress?: (p: EngineProgress) => void): Promise<L
   return {
     lastTokensPerSec: 0,
     async generate(messages, options) {
-      if (lastTokensPerSec === 0) await probe();
-      return complete(messages, options);
+      const run = async () => {
+        if (lastTokensPerSec === 0) await probe();
+        return complete(messages, options);
+      };
+      return withTimeout(
+        run(),
+        GENERATION_TIMEOUT_MS,
+        () => {
+          handle.interruptGenerate();
+          throw new EngineUnavailable(
+            `Generation timed out after ${GENERATION_TIMEOUT_MS / 1000}s.`,
+          );
+        },
+      );
     },
     interrupt() {
       handle.interruptGenerate();

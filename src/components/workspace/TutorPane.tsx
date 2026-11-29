@@ -227,6 +227,13 @@ export function TutorPane({ question }: { question: Question }) {
             </div>
           )}
 
+          {busy && mode === "llm" && (
+            <div className="mb-2 flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[13px] text-muted-foreground">
+              <span className="size-2 animate-pulse rounded-full bg-accent" />
+              Mochi is thinking…
+            </div>
+          )}
+
           {turns.map((turn, i) => (
             <div
               key={i}
