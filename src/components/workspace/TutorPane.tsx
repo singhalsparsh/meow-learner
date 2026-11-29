@@ -55,6 +55,29 @@ export function TutorPane({ question }: { question: Question }) {
   const snapshot = useJudgeStore((s) => s.snapshot);
   const outcomes = useJudgeStore((s) => s.outcomes);
   const propose = useJudgeStore((s) => s.propose);
+
+  const editorPrefs = (() => {
+    try {
+      const lang = window.localStorage.getItem(`mow.learn.lang.${question.slug}`);
+      const mode = window.localStorage.getItem(`mow.learn.starterMode.${question.slug}`);
+      return {
+        lang: lang === "c" || lang === "cpp" ? lang : null,
+        mode: mode === "raw" || mode === "leetcode" ? mode : null,
+      };
+    } catch {
+      return { lang: null, mode: null };
+    }
+  })();
+
+  const revealSolution = () => {
+    const targetLang = snapshot.lang ?? editorPrefs.lang ?? "cpp";
+    const useLeet = (snapshot.mode ?? editorPrefs.mode) === "leetcode";
+    const src = useLeet
+      ? (question.solutionLeet?.[targetLang] ?? question.solution.code[targetLang] ?? "")
+      : (question.solution.code[targetLang] ?? "");
+    setRevealedSource(src);
+    propose({ lang: targetLang, source: src });
+  };
   const tutorSelection = useSessionStore((s) => s.tutorSelection);
   const clearTutorSelection = useSessionStore((s) => s.clearTutorSelection);
   const lastOutcome = outcomes.length > 0 ? outcomes[outcomes.length - 1]! : null;
@@ -102,13 +125,7 @@ export function TutorPane({ question }: { question: Question }) {
       if (!revealed) {
         setRevealed(true);
         setConfirming(false);
-        const targetLang = snapshot.lang === "c" ? "c" : "cpp";
-        const useLeet = snapshot.mode === "leetcode";
-        const src = useLeet
-          ? (question.solutionLeet?.[targetLang] ?? question.solution.code[targetLang] ?? "")
-          : (question.solution.code[targetLang] ?? "");
-        setRevealedSource(src);
-        propose({ lang: targetLang, source: src });
+        revealSolution();
       }
       pushAssistant("Reference implementation sent to your editor.");
       return;
@@ -218,13 +235,7 @@ export function TutorPane({ question }: { question: Question }) {
     if (confirming) {
       setRevealed(true);
       setConfirming(false);
-      const targetLang = snapshot.lang === "c" ? "c" : "cpp";
-      const useLeet = snapshot.mode === "leetcode";
-      const src = useLeet
-        ? (question.solutionLeet?.[targetLang] ?? question.solution.code[targetLang] ?? "")
-        : (question.solution.code[targetLang] ?? "");
-      setRevealedSource(src);
-      propose({ lang: targetLang, source: src });
+      revealSolution();
     } else {
       setConfirming(true);
     }
