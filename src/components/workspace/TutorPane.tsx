@@ -28,6 +28,16 @@ export function TutorPane({ question }: { question: Question }) {
   const [busy, setBusy] = useState(false);
   const [liveText, setLiveText] = useState("");
   const [tokPerSec, setTokPerSec] = useState<number | null>(null);
+  const liveRef = useRef("");
+  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scheduleFlush = () => {
+    if (flushTimer.current) return;
+    flushTimer.current = setTimeout(() => {
+      setLiveText(liveRef.current);
+      flushTimer.current = null;
+    }, 60);
+  };
 
   const [loadState, setLoadState] = useState<{
     phase: "idle" | "loading";
@@ -97,6 +107,7 @@ export function TutorPane({ question }: { question: Question }) {
     const prompt = `${SYSTEM_PROMPT}\n\n${context}\n\nStudent: ${text}\nMochi:`;
 
     setLiveText("");
+    liveRef.current = "";
     const started = performance.now();
     let chars = 0;
     try {
@@ -105,7 +116,8 @@ export function TutorPane({ question }: { question: Question }) {
         { ...OUTPUT_LIMITS, stop: [...OUTPUT_LIMITS.stop] },
         (delta) => {
           chars += delta.length;
-          setLiveText((t) => t + delta);
+          liveRef.current += delta;
+          scheduleFlush();
         },
       );
       const elapsed = (performance.now() - started) / 1000;
@@ -118,11 +130,13 @@ export function TutorPane({ question }: { question: Question }) {
       if (text.trim().length > 3 && replyTrimmed.toLowerCase() === text.trim().toLowerCase()) {
         pushAssistant("I’m here — tell me what exactly you’re stuck on.");
         setLiveText("");
+        liveRef.current = "";
         return;
       }
       const guarded = guardReply(reply, [], revealed);
       pushAssistant(guarded.blocked ? (guarded.safeCard ?? SAFE_CARD) : replyTrimmed);
       setLiveText("");
+      liveRef.current = "";
     } catch (error) {
       setLiveText("");
       if (error instanceof EngineUnavailable) {
@@ -248,8 +262,9 @@ export function TutorPane({ question }: { question: Question }) {
           )}
 
           {engineReady && !gpuAvailable && (
-            <div className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
-              WebGPU not detected — running on CPU (slow). Enable WebGPU in your browser for fast replies.
+            <div className="mb-3 rounded-lg border border-accent/40 bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
+              ⚠ WebGPU is OFF — the model is running on CPU (~1–2 tok/s). To use your RTX 3050: open{" "}
+              <code className="rounded bg-surface px-1">chrome://flags/#enable-unsafe-webgpu</code>, enable it, and relaunch.
             </div>
           )}
 
