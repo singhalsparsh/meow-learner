@@ -121,28 +121,12 @@ function buildLesson(question: Question): LessonSegment[] {
 }
 
 export function GuidedTeacherOverlayHost({ question }: { question: Question }) {
-  const storageKey = `mow.guided.done.${question.slug}`;
-  const [done, setDone] = useState(() => {
-    if (!question.voiceReady) return true;
-    try {
-      return window.localStorage.getItem(storageKey) === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [open, setOpen] = useState(true);
 
-  if (done) return null;
+  if (!question.voiceReady || !open) return null;
 
   return (
-    <GuidedTeacherOverlay
-      question={question}
-      onDone={() => {
-        try {
-          window.localStorage.setItem(storageKey, "1");
-        } catch { /* ignore */ }
-        setDone(true);
-      }}
-    />
+    <GuidedTeacherOverlay question={question} onDone={() => setOpen(false)} />
   );
 }
 
