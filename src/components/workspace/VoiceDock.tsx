@@ -140,6 +140,17 @@ export function VoiceDock({ question }: { question: Question }) {
           await launch("submit", question, ANON_USER_ID);
           await say("Submitting all tests now.");
           return;
+        case "question": {
+          const frame = question.statement.markdown.split("\n")[0] ?? "";
+          const constraints = question.constraints.slice(0, 2).join(" ");
+          await say(`Here's the whole question: ${frame}. Keep in mind: ${constraints}.`);
+          return;
+        }
+        case "repeat": {
+          const frame = question.statement.markdown.split("\n")[0] ?? "";
+          await say(`Let me go again, a little slower: ${frame}`);
+          return;
+        }
         default: {
           await say("Got it. Try 'hint', 'run it', or 'done'.");
           return;

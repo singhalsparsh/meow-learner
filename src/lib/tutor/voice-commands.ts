@@ -7,6 +7,7 @@ export type VoiceCommand =
   | "stuck"
   | "hint"
   | "repeat"
+  | "question"
   | "example"
   | "run"
   | "submit"
@@ -54,7 +55,11 @@ export function matchVoiceCommand(transcript: string): CommandMatch {
     return { command: "hint", confidence: 0.9 };
   }
 
-  if (/\brepeat\b|\bslower\b|\bread it again\b|\bexplain the question\b/.test(lower)) {
+  if (/\b(?:whole|entire|full) question\b|\bexplain the (?:whole )?question\b/.test(lower)) {
+    return { command: "question", confidence: 0.9 };
+  }
+
+  if (/\brepeat\b|\bslower\b|\bread it again\b|\bexplain again\b|\bre-explain\b|\bagain\b/.test(lower)) {
     return { command: "repeat", confidence: 0.9 };
   }
 
