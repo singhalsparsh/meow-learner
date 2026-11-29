@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Mochi } from "@/components/mascot/Mochi";
@@ -20,7 +21,7 @@ export function Hero() {
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <Button asChild size="lg">
-              <a href="/sign-in">Start learning free</a>
+              <Link href="/sign-in">Start learning free</Link>
             </Button>
             <Button asChild variant="outline" size="lg">
               <a href="#how">See how it works</a>
