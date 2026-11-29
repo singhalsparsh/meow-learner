@@ -238,6 +238,7 @@ export function VoiceDock({ question }: { question: Question }) {
 
   const say = async (text: string) => {
     setLog((l) => [...l.slice(-8), { who: "mochi", text }]);
+    if (mode !== "guided") return; // TTS only in Guided; text/Simple are silent
     setSpeaking(true);
     try {
       await speak(text);
