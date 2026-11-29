@@ -154,7 +154,7 @@ export function VoiceDock({ question }: { question: Question }) {
 
       <div className="max-h-64 min-h-24 space-y-2 overflow-y-auto px-3 py-2">
         {log.length === 0 && (
-          <p className="text-[11px] text-muted-foreground">Ask me anything by voice or text — I'll answer out loud.</p>
+          <p className="text-[11px] text-muted-foreground">Ask me anything by voice or text — I’ll answer out loud.</p>
         )}
         {log.map((entry, i) => (
           <div
