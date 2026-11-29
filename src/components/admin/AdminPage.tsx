@@ -62,7 +62,9 @@ export function AdminPage() {
   };
 
   useEffect(() => {
-    if (authed) void loadList();
+    if (!authed) return;
+    const timer = window.setTimeout(() => void loadList(), 0);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authed]);
 
