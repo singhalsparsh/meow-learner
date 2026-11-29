@@ -7,6 +7,7 @@ import { buildColdOpen, type ColdOpenBeat } from "@/lib/tutor/cold-open";
 import { matchVoiceCommand, type VoiceCommand } from "@/lib/tutor/voice-commands";
 import { markDelivered } from "@/lib/tutor/session-resume";
 import { hintCard, nextHintLevel } from "@/lib/tutor/hints";
+import { safeSpoken } from "@/lib/tutor/speech";
 import { assembleContext } from "@/lib/tutor/context";
 import { SYSTEM_PROMPT, OUTPUT_LIMITS } from "@/lib/tutor/prompts";
 import { ensureEngine, EngineUnavailable, type LLMChatMessage } from "@/lib/llm/engine";
@@ -68,7 +69,7 @@ function speak(text: string, choice: VoiceChoice, rate = 1): Promise<void> {
       return;
     }
     try {
-      const utterance = new SpeechSynthesisUtterance(text);
+      const utterance = new SpeechSynthesisUtterance(safeSpoken(text));
       const voice = pickVoice(choice);
       if (voice) utterance.voice = voice;
       utterance.rate = rate;
@@ -134,6 +135,7 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
   const busyRef = useRef(false);
   const keepLiveRef = useRef(true);
   const lastSpeechAtRef = useRef(0);
+  const hintRef = useRef(0);
 
   const startTeaching = async () => {
     setStage("teaching");
@@ -251,7 +253,7 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
 
     recognitionRef.current = recognition;
     lastSpeechAtRef.current = Date.now();
-    let levelNow = 0;
+    hintRef.current = 0;
 
     recognition.onresult = (event) => {
       lastSpeechAtRef.current = Date.now();
@@ -265,7 +267,7 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
         try {
           const match = matchVoiceCommand(transcript);
           if (match.command) {
-            levelNow = await runCommand(match.command, levelNow);
+            hintRef.current = await runCommand(match.command, hintRef.current);
           } else {
             await chatResponse(transcript);
           }

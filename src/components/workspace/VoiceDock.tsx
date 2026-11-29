@@ -5,6 +5,7 @@ import { Mochi } from "@/components/mascot/Mochi";
 import type { Question } from "@/lib/content/schema";
 import { matchVoiceCommand } from "@/lib/tutor/voice-commands";
 import { hintCard, nextHintLevel } from "@/lib/tutor/hints";
+import { safeSpoken } from "@/lib/tutor/speech";
 import { ensureEngine, EngineUnavailable, type LLMChatMessage } from "@/lib/llm/engine";
 import { useJudgeStore } from "@/stores/judge";
 import { ANON_USER_ID } from "@/lib/local/progress.repo";
@@ -16,7 +17,7 @@ function speak(text: string): Promise<void> {
       return;
     }
     try {
-      const utterance = new SpeechSynthesisUtterance(text);
+      const utterance = new SpeechSynthesisUtterance(safeSpoken(text));
       const en = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("en"));
       if (en) utterance.voice = en;
       utterance.onend = () => resolve();
