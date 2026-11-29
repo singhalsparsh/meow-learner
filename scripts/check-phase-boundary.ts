@@ -19,11 +19,10 @@ const ALLOWED_DIRS = [
   path.join("src", "types"), // ambient declaration for the clang-wasm module
 ];
 
-const ALLOWED_TOKENS = ["codemirror", "pyodide", "clang"];
+const ALLOWED_TOKENS = ["codemirror", "pyodide", "clang", "web-llm"];
 
 const FORBIDDEN_EVERYWHERE = [
   "monaco",
-  "web-llm",
   "speechSynthesis",
   "SpeechRecognition",
   "openai",

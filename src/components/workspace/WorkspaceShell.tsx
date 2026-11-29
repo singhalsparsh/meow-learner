@@ -216,7 +216,7 @@ export function WorkspaceShell({ question }: WorkspaceShellProps) {
           ))}
         </div>
         <div className="min-h-0 flex-1 overflow-hidden">
-          {tab === "problem" ? problemContent : tab === "editor" ? editorContent : <TutorPane />}
+          {tab === "problem" ? problemContent : tab === "editor" ? editorContent : <TutorPane question={question} />}
         </div>
       </div>
     );
@@ -254,7 +254,7 @@ export function WorkspaceShell({ question }: WorkspaceShellProps) {
               className="absolute inset-0 z-20 bg-black/40"
             />
             <aside className="absolute inset-y-0 right-0 z-30 w-[320px] border-l border-border bg-surface shadow-xl">
-              <TutorPane />
+              <TutorPane question={question} />
             </aside>
           </>
         )}
@@ -317,7 +317,7 @@ export function WorkspaceShell({ question }: WorkspaceShellProps) {
           onCollapse={() => setTutorCollapsed(true)}
           onExpand={() => setTutorCollapsed(false)}
         >
-          <TutorPane />
+          <TutorPane question={question} />
         </Panel>
       </PanelGroup>
       {tutorCollapsed && <Rail side="right" onOpen={() => tutorRef.current?.expand()} />}

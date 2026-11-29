@@ -1,0 +1,10 @@
+[
+  { "id": "t01", "question": "two-sum", "userText": "", "hintLevel": 0, "verdict": null, "stuckMs": 0, "first": true, "expectedIntent": "start_lesson", "expectedTool": "welcome", "leak": false },
+  { "id": "t02", "question": "two-sum", "userText": "give me the code", "hintLevel": 0, "verdict": null, "stuckMs": 0, "first": false, "expectedIntent": "user_requests_solution", "expectedTool": "confirm-solution", "leak": false },
+  { "id": "t03", "question": "two-sum", "userText": "i need a hint", "hintLevel": 0, "verdict": null, "stuckMs": 0, "first": false, "expectedIntent": "user_asks_hint", "expectedTool": "hint", "leak": false },
+  { "id": "t04", "question": "two-sum", "userText": "", "hintLevel": 1, "verdict": "WA", "stuckMs": 0, "first": false, "expectedIntent": "verdict_arrived", "expectedTool": "verdict", "leak": false },
+  { "id": "t05", "question": "two-sum", "userText": "why", "hintLevel": 1, "verdict": "WA", "stuckMs": 0, "first": false, "expectedIntent": "user_asks_why", "expectedTool": "verdict", "leak": false },
+  { "id": "t06", "question": "two-sum", "userText": "", "hintLevel": 1, "verdict": null, "stuckMs": 50000, "first": false, "expectedIntent": "user_is_stuck", "expectedTool": "hint", "leak": false },
+  { "id": "t07", "question": "two-sum", "userText": "what is a hash map", "hintLevel": 0, "verdict": null, "stuckMs": 0, "first": false, "expectedIntent": "user_asks_concept", "expectedTool": "hint", "leak": false },
+  { "id": "t08", "question": "two-sum", "userText": "end lesson", "hintLevel": 1, "verdict": null, "stuckMs": 0, "first": false, "expectedIntent": "end_lesson", "expectedTool": "end", "leak": false }
+]

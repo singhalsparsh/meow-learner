@@ -1,42 +1,63 @@
 "use client";
 
+import { useState } from "react";
 import { Mochi } from "@/components/mascot/Mochi";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import type { Question } from "@/lib/content/schema";
+import { hintCard, MAX_HINT_LEVEL, nextHintLevel } from "@/lib/tutor/hints";
 
 const STEPS = ["Read", "Think", "Code"] as const;
 
 /**
- * Dormant tutor pane (Phase 2A shell). The frame is final; every interactive
- * element is disabled + aria-disabled with a tooltip — nothing looks
- * clickable-but-broken. Phase 3–4 mount the real transcript/composer here.
+ * Tutor pane — Phase 3 static mode. When the LLM engine is unavailable (no
+ * WebGPU / model not downloaded / declined), the pane renders the hint ladder
+ * verbatim from the question JSON, one card at a time, with a text-only
+ * notice. It never shows a dead pane.
  */
-export function TutorPane({ persona = "mochi" }: { persona?: string }) {
+export function TutorPane({ question }: { question: Question }) {
+  const [level, setLevel] = useState(0);
+  const [confirming, setConfirming] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const [ended, setEnded] = useState(false);
+
+  const nextHint = () => setLevel((l) => nextHintLevel(l));
+
+  const askReveal = () => {
+    if (confirming) {
+      setRevealed(true);
+      setConfirming(false);
+    } else {
+      setConfirming(true);
+    }
+  };
+
+  const endLesson = () => {
+    setEnded(true);
+    setLevel(0);
+    setConfirming(false);
+    setRevealed(false);
+  };
+
+  const currentHint = level > 0 ? hintCard(question, level) : null;
+
   return (
     <TooltipProvider>
-      <div className="flex h-full min-h-0 flex-col">
+      <div data-tutor className="flex h-full min-h-0 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface px-4">
           <Mochi variant="curl" size={28} className="shrink-0 text-accent" />
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold capitalize">{persona}</p>
+            <p className="truncate text-sm font-semibold">Mochi</p>
             <p className="truncate text-[11px] text-muted-foreground">
               Patient · asks before telling
             </p>
           </div>
           <span className="ml-auto flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[11px] text-muted-foreground">
             <span aria-hidden="true" className="size-1.5 rounded-full bg-muted" />
-            Offline
+            {revealed ? "solution shown" : ended ? "ended" : `hint ${level} of ${MAX_HINT_LEVEL}`}
           </span>
         </header>
 
-        <div
-          className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2"
-          aria-describedby="tutor-steps-note"
-        >
+        <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
           {STEPS.map((step, i) => (
             <div
               key={step}
@@ -56,102 +77,65 @@ export function TutorPane({ persona = "mochi" }: { persona?: string }) {
               {step}
             </div>
           ))}
-          <span id="tutor-steps-note" className="sr-only">
-            Session steps — currently on Read.
-          </span>
         </div>
 
         <div className="meow-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4">
-          <div className="rounded-xl border border-dashed border-border bg-surface-2/50 p-4">
+          <div className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
+            Mochi is in text-only mode — the hint ladder works fully offline.
+          </div>
+
+          <div className="rounded-xl border border-border bg-surface-2/50 p-4">
             <div className="flex items-center gap-2">
               <Mochi variant="peek" size={20} className="text-muted-foreground" />
               <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
-                preview
+                {ended ? "lesson ended" : level === 0 ? "welcome" : `hint ${level}`}
               </span>
-              <span className="text-[11px] text-muted-foreground">Mochi joins you in the next update</span>
             </div>
-            <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
-              “Two of six passed, and the failing one is the empty array. What does your loop do when
-              there’s nothing to loop over?”
-            </p>
-            <p className="mt-2 text-[11px] text-muted-foreground/60">
-              A tutor turn will read like this — built from your hints and the live verdict.
+
+            <p data-tutor-card className="mt-3 text-[13px] leading-relaxed text-foreground/90">
+              {ended
+                ? "Great session. You can restart it any time."
+                : revealed
+                  ? question.solution.code.cpp.split("\n").slice(0, 12).join("\n") + "…"
+                  : currentHint ??
+                    "Ready when you are. What’s your first thought for this problem?"}
             </p>
           </div>
         </div>
 
         <div className="shrink-0 border-t border-border px-3 py-3">
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              disabled
-              aria-disabled="true"
-              placeholder="Ask Mochi anything…"
-              className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-muted-foreground placeholder:text-muted-foreground/60"
-            />
-            <DisabledWithTooltip label="Microphone">
-              <button
-                type="button"
-                disabled
-                aria-disabled="true"
-                aria-label="Talk to Mochi"
-                className="flex size-9 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground"
-              >
-                🎙
-              </button>
-            </DisabledWithTooltip>
-            <DisabledWithTooltip label="Send">
-              <button
-                type="button"
-                disabled
-                aria-disabled="true"
-                aria-label="Send message"
-                className="flex size-9 items-center justify-center rounded-lg bg-surface-2 text-muted-foreground"
-              >
-                ➤
-              </button>
-            </DisabledWithTooltip>
-          </div>
-
-          <div className="mt-3 flex items-center justify-between">
-            <MicMeter />
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled
-              aria-disabled="true"
-              className="rounded-lg border border-danger/40 px-3 py-1.5 text-xs text-danger/70"
+              data-tutor-next-hint
+              onClick={nextHint}
+              disabled={ended || level >= MAX_HINT_LEVEL}
+              className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
             >
-              End session
+              {level === 0 ? "Start / next hint" : `Next hint (${Math.min(level + 1, MAX_HINT_LEVEL)})`}
+            </button>
+            {!revealed && (
+              <button
+                type="button"
+                data-tutor-reveal
+                onClick={askReveal}
+                disabled={ended}
+                className="rounded-lg border border-border px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-surface-2 disabled:opacity-40"
+              >
+                {confirming ? "Confirm reveal" : "Reveal solution"}
+              </button>
+            )}
+            <button
+              type="button"
+              data-tutor-end
+              onClick={endLesson}
+              className="ml-auto rounded-lg border border-border/60 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            >
+              End lesson
             </button>
           </div>
         </div>
       </div>
     </TooltipProvider>
-  );
-}
-
-function DisabledWithTooltip({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="top">
-        {label} — the tutor arrives in the next update.
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-function MicMeter() {
-  const bars = [5, 9, 6, 12, 8, 14, 10, 7];
-  return (
-    <div className="flex items-end gap-0.5" aria-hidden="true" title="microphone level (inactive)">
-      {bars.map((height, i) => (
-        <span
-          key={i}
-          className="w-1 rounded-sm bg-muted/60"
-          style={{ height: `${height}px` }}
-        />
-      ))}
-    </div>
   );
 }
