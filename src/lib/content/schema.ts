@@ -114,6 +114,7 @@ export const QuestionSchema = z
     statement: StatementSchema,
     constraints: z.array(z.string()).min(1),
     starterCode: StarterCodeSchema,
+    solutionLeet: StarterCodeSchema.optional(),
     harness: HarnessSchema,
     tests: z.array(TestSchema).min(4),
     hints: z.array(HintSchema).min(3).max(4),

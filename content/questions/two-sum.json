@@ -4,7 +4,10 @@
   "slug": "two-sum",
   "title": "Two Sum (return the pair)",
   "difficulty": "easy",
-  "topics": ["arrays", "hash-map"],
+  "topics": [
+    "arrays",
+    "hash-map"
+  ],
   "ioMode": "stdio",
   "estimatedMinutes": 20,
   "statement": {
@@ -30,8 +33,18 @@
     "cpp": "class Solution {\npublic:\n    vector<int> twoSum(vector<int>& nums, int target) {\n        // your code here\n        return {};\n    }\n};\n"
   },
   "tests": [
-    { "id": "t1", "input": "4\n2 7 11 15\n9", "expected": "0 1", "hidden": false },
-    { "id": "t2", "input": "3\n3 2 4\n6", "expected": "1 2", "hidden": false },
+    {
+      "id": "t1",
+      "input": "4\n2 7 11 15\n9",
+      "expected": "0 1",
+      "hidden": false
+    },
+    {
+      "id": "t2",
+      "input": "3\n3 2 4\n6",
+      "expected": "1 2",
+      "hidden": false
+    },
     {
       "id": "t3",
       "input": "2\n3 3\n6",
@@ -94,7 +107,10 @@
       "Using a set instead of a map and then losing the index.",
       "Returning as soon as the map contains the complement without printing the stored index."
     ],
-    "complexity": { "time": "O(n)", "space": "O(n)" }
+    "complexity": {
+      "time": "O(n)",
+      "space": "O(n)"
+    }
   },
   "tutorScript": {
     "intro": "Alright, let's do this one together. You get an array and a target, and you need to print the two positions that add up to the target. In the example, two plus seven is nine, so it's index zero and index one.",
@@ -108,5 +124,13 @@
       "One thing to remember for next time: look up before you insert, or an element pairs with itself."
     ]
   },
-  "limits": { "timeMs": 5000, "memoryMb": 256 }
+  "limits": {
+    "timeMs": 5000,
+    "memoryMb": 256
+  },
+  "solutionLeet": {
+    "c": "#include <stdlib.h>\nint* twoSum(int* nums, int numsSize, int target, int* returnSize) {\n    *returnSize = 2;\n    int* res = (int*)malloc(2 * sizeof(int));\n    for (int i = 0; i < numsSize; i++)\n        for (int j = i + 1; j < numsSize; j++)\n            if (nums[i] + nums[j] == target) { res[0] = i; res[1] = j; return res; }\n    *returnSize = 0;\n    return NULL;\n}\n",
+    "cpp": "#include <vector>\n#include <unordered_map>\nusing namespace std;\nclass Solution {\npublic:\n    vector<int> twoSum(vector<int>& nums, int target) {\n        unordered_map<int,int> seen;\n        for (int i = 0; i < (int)nums.size(); i++) {\n            auto it = seen.find(target - nums[i]);\n            if (it != seen.end()) return {it->second, i};\n            seen[nums[i]] = i;\n        }\n        return {};\n    }\n};\n",
+    "python": ""
+  }
 }

@@ -4,7 +4,9 @@
   "slug": "reverse-string",
   "title": "Reverse a String",
   "difficulty": "easy",
-  "topics": ["strings"],
+  "topics": [
+    "strings"
+  ],
   "ioMode": "stdio",
   "estimatedMinutes": 10,
   "statement": {
@@ -35,8 +37,18 @@
     "cpp": "class Solution {\npublic:\n    string reverseString(string s) {\n        // your code here\n        return \"\";\n    }\n};\n"
   },
   "tests": [
-    { "id": "t1", "input": "hello", "expected": "olleh", "hidden": false },
-    { "id": "t2", "input": "racecar", "expected": "racecar", "hidden": false },
+    {
+      "id": "t1",
+      "input": "hello",
+      "expected": "olleh",
+      "hidden": false
+    },
+    {
+      "id": "t2",
+      "input": "racecar",
+      "expected": "racecar",
+      "hidden": false
+    },
     {
       "id": "t3",
       "input": "a",
@@ -99,7 +111,10 @@
       "Forgetting that a line can contain spaces, so tokenizing breaks it.",
       "Printing a trailing newline twice or none at all."
     ],
-    "complexity": { "time": "O(n)", "space": "O(n)" }
+    "complexity": {
+      "time": "O(n)",
+      "space": "O(n)"
+    }
   },
   "tutorScript": {
     "intro": "Easy one to warm up with. You get one line of text and you print it backwards, last character first. In the example, hello becomes o-l-l-e-h.",
@@ -113,5 +128,13 @@
       "One thing to remember: spaces and case are real characters. The grader compares every single one."
     ]
   },
-  "limits": { "timeMs": 3000, "memoryMb": 64 }
+  "limits": {
+    "timeMs": 3000,
+    "memoryMb": 64
+  },
+  "solutionLeet": {
+    "c": "void reverseString(char* s, int sSize) {\n    for (int i = 0, j = sSize - 1; i < j; i++, j--) {\n        char t = s[i];\n        s[i] = s[j];\n        s[j] = t;\n    }\n}\n",
+    "cpp": "#include <vector>\nusing namespace std;\nclass Solution {\npublic:\n    void reverseString(vector<char>& s) {\n        int i = 0, j = (int)s.size() - 1;\n        while (i < j) { swap(s[i], s[j]); i++; j--; }\n    }\n};\n",
+    "python": ""
+  }
 }

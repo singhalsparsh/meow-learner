@@ -64,11 +64,11 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
   const resolveProposal = useJudgeStore((state) => state.resolveProposal);
   const requestTutorSelection = useSessionStore((state) => state.requestTutorSelection);
 
-  // Publish the current language+source to the judge store (Run/Submit buttons
-  // live in the title row, above this pane).
+  // Publish the current language+source+starter mode to the judge store
+  // (Run/Submit buttons live in the title row; Mochi reads mode for solutions).
   useEffect(() => {
-    setSnapshot(lang, source);
-  }, [lang, source, setSnapshot]);
+    setSnapshot(lang, source, starterMode);
+  }, [lang, source, starterMode, setSnapshot]);
 
   // Fresh judge state per question.
   useEffect(() => {

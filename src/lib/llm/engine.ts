@@ -96,22 +96,21 @@ function assertUpstreamOnly(entry: ModelEntry): void {
   }
 }
 
+const DEEPSEEK_1_5B: ModelEntry = {
+  model: "https://huggingface.co/mlc-ai/DeepSeek-R1-Distill-Qwen-1.5B-q4f16_1-MLC",
+  model_id: "DeepSeek-R1-Distill-Qwen-1.5B-q4f16_1-MLC",
+  model_lib:
+    "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/DeepSeek-R1-Distill-Qwen-1.5B-q4f16_1_cs1k-webgpu.wasm",
+};
+
 function pickModelEntry(list: readonly ModelEntry[]): ModelEntry {
-  // Priority: DeepSeek-R1 1.5B (best coding) → Qwen2.5 1.5B → Qwen2.5
-  // 0.5B → any Qwen2.5 instruct. Only models actually present in the manifest
-  // are used; we never construct URLs by guessing.
-  const matches = [
-    "DeepSeek-R1-Distill-Qwen-1.5B-q4f16_1-MLC",
-    "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
-    "Qwen2.5-1.5B-Instruct",
-    "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
-    "Qwen2.5-0.5B-Instruct",
-  ];
-  for (const needle of matches) {
-    const match = list.find((m) => String(m.model ?? "").includes(needle));
-    if (match) return match;
-  }
-  throw new EngineUnavailable("No supported instruct model found in the web-llm manifest.");
+  // Hard pin: DeepSeek-R1-Distill-Qwen-1.5B (q4f16_1) only. If the manifest
+  // does not ship it, use our explicitly pinned upstream record — never a
+  // smaller fallback.
+  const found = list.find((m) =>
+    String(m.model ?? "").includes("DeepSeek-R1-Distill-Qwen-1.5B-q4f16_1-MLC"),
+  );
+  return found ?? DEEPSEEK_1_5B;
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => never): Promise<T> {

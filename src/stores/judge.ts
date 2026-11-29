@@ -6,6 +6,7 @@ import { ensurePrepared, warmWorker, markCompileDirty } from "@/lib/runtime/work
 import { recordRunAttempt } from "@/lib/runtime/record-attempt";
 import { SOURCE_CAP_BYTES } from "@/lib/runtime/types";
 import type { Question } from "@/lib/content/schema";
+import type { StarterMode } from "@/lib/local/dexie";
 import type { Lang, TestOutcome } from "@/lib/runtime/types";
 
 export type JudgeStatus = "idle" | "warming" | "compiling" | "running" | "done";
@@ -14,6 +15,7 @@ export type JudgeMode = "run" | "submit";
 interface JudgeSnapshot {
   lang: Lang | null;
   source: string;
+  mode: StarterMode | null;
 }
 
 export interface CodeProposal {
@@ -35,7 +37,7 @@ interface JudgeState {
   totalRunMs: number;
   snapshot: JudgeSnapshot;
   proposal: CodeProposal | null;
-  setSnapshot: (lang: Lang, source: string) => void;
+  setSnapshot: (lang: Lang, source: string, mode: StarterMode) => void;
   propose: (proposal: CodeProposal) => void;
   resolveProposal: (accept: boolean) => void;
   launch: (mode: JudgeMode, question: Question, userId: string) => Promise<void>;
@@ -54,9 +56,9 @@ export const useJudgeStore = create<JudgeState>((set, get) => ({
   totalMs: 0,
   totalCompileMs: 0,
   totalRunMs: 0,
-  snapshot: { lang: null, source: "" },
+  snapshot: { lang: null, source: "", mode: null },
   proposal: null,
-  setSnapshot: (lang, source) => set((state) => ({ snapshot: { ...state.snapshot, lang, source } })),
+  setSnapshot: (lang, source, mode) => set((state) => ({ snapshot: { ...state.snapshot, lang, source, mode } })),
   propose: (proposal) => set({ proposal }),
   resolveProposal: (accept) =>
     set((state) => ({

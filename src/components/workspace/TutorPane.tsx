@@ -23,6 +23,7 @@ export function TutorPane({ question }: { question: Question }) {
   const [level, setLevel] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [revealedSource, setRevealedSource] = useState("");
   const [ended, setEnded] = useState(false);
   const [engineReady, setEngineReady] = useState(false);
   const [engineError, setEngineError] = useState<string | null>(null);
@@ -102,9 +103,14 @@ export function TutorPane({ question }: { question: Question }) {
         setRevealed(true);
         setConfirming(false);
         const targetLang = snapshot.lang === "c" ? "c" : "cpp";
-        propose({ lang: targetLang, source: question.solution.code[targetLang] ?? "" });
+        const useLeet = snapshot.mode === "leetcode";
+        const src = useLeet
+          ? (question.solutionLeet?.[targetLang] ?? question.solution.code[targetLang] ?? "")
+          : (question.solution.code[targetLang] ?? "");
+        setRevealedSource(src);
+        propose({ lang: targetLang, source: src });
       }
-      pushAssistant("Reference implementation sent to your editor — Accept or Deny it there.");
+      pushAssistant("Reference implementation sent to your editor.");
       return;
     }
 
@@ -212,7 +218,13 @@ export function TutorPane({ question }: { question: Question }) {
     if (confirming) {
       setRevealed(true);
       setConfirming(false);
-      propose({ lang: "cpp", source: question.solution.code.cpp });
+      const targetLang = snapshot.lang === "c" ? "c" : "cpp";
+      const useLeet = snapshot.mode === "leetcode";
+      const src = useLeet
+        ? (question.solutionLeet?.[targetLang] ?? question.solution.code[targetLang] ?? "")
+        : (question.solution.code[targetLang] ?? "");
+      setRevealedSource(src);
+      propose({ lang: targetLang, source: src });
     } else {
       setConfirming(true);
     }
@@ -334,7 +346,7 @@ export function TutorPane({ question }: { question: Question }) {
               Great session. You can restart it any time.
             </p>
           ) : revealed ? (
-            <RevealedSolution code={question.solution.code.cpp} />
+            <RevealedSolution code={revealedSource || question.solution.code.cpp} />
           ) : turns.length === 0 ? (
             <p data-tutor-card className="mt-3 text-[13px] leading-relaxed text-foreground/90">
               {currentHint ?? "Ready when you are. What’s your first thought for this problem?"}
