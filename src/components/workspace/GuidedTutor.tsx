@@ -39,16 +39,28 @@ function getVoices(): SpeechSynthesisVoice[] {
   return speechSynthesis.getVoices();
 }
 
+function isEnglish(voice: SpeechSynthesisVoice): boolean {
+  return voice.lang.toLowerCase().startsWith("en");
+}
+
 function pickVoice(choice: VoiceChoice): SpeechSynthesisVoice | null {
   const voices = getVoices();
   if (choice === "google") {
     return (
+      voices.find((v) => !v.localService && v.name.includes("Google") && isEnglish(v)) ??
       voices.find((v) => !v.localService && v.name.includes("Google")) ??
+      voices.find((v) => isEnglish(v)) ??
       voices[0] ??
       null
     );
   }
-  return voices.find((v) => v.localService) ?? voices[0] ?? null;
+  return (
+    voices.find((v) => v.localService && isEnglish(v)) ??
+    voices.find((v) => v.localService) ??
+    voices.find((v) => isEnglish(v)) ??
+    voices[0] ??
+    null
+  );
 }
 
 function speak(text: string, choice: VoiceChoice, rate = 1): Promise<void> {
