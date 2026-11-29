@@ -121,7 +121,7 @@ export function AdminPage() {
       if (data.ok) {
         setResult(
           `Imported ${(data.written ?? []).length} question(s): ${(data.written ?? []).join(", ") || "ok"}` +
-            ((data.errors ?? []).length ? ` | errors: ${data.errors.join("; ")}` : ""),
+            ((data.errors ?? []).length ? ` | errors: ${(data.errors ?? []).join("; ")}` : ""),
         );
       } else {
         setResult(data.error ?? ((data.errors ?? []).join("; ") || "Import failed"));
