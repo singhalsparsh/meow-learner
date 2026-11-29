@@ -9,6 +9,7 @@ import { assembleContext } from "@/lib/tutor/context";
 import { guardReply, SAFE_CARD } from "@/lib/tutor/leak-guard";
 import { SYSTEM_PROMPT, OUTPUT_LIMITS } from "@/lib/tutor/prompts";
 import { ensureEngine, EngineUnavailable, type EngineProgress, type LLMChatMessage } from "@/lib/llm/engine";
+import type { Lang } from "@/lib/runtime/types";
 import { detectDeviceProfile, persistMode, requestPersistentStorage, resolveDeviceTier, type TutorMode } from "@/lib/llm/deviceTier";
 import { useJudgeStore } from "@/stores/judge";
 import { useSessionStore } from "@/stores/session";
@@ -70,7 +71,8 @@ export function TutorPane({ question }: { question: Question }) {
   })();
 
   const revealSolution = () => {
-    const targetLang = snapshot.lang ?? editorPrefs.lang ?? "cpp";
+    const prefsLang = editorPrefs.lang;
+    const targetLang: Lang = snapshot.lang ?? (prefsLang === "c" ? "c" : "cpp");
     const useLeet = (snapshot.mode ?? editorPrefs.mode) === "leetcode";
     const src = useLeet
       ? (question.solutionLeet?.[targetLang] ?? question.solution.code[targetLang] ?? "")

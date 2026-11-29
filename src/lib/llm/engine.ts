@@ -147,6 +147,7 @@ async function createEngine(onProgress?: (p: EngineProgress) => void): Promise<L
   let lastAt = 0;
   const handle = await withTimeout(
     CreateWebWorkerMLCEngine(worker, String(entry.model_id ?? entry.model), {
+      appConfig: { model_list: [entry] as never },
       initProgressCallback: (report: { progress?: number; loaded?: number; total?: number }) => {
         const now = performance.now();
         const loaded = report.loaded ?? 0;
