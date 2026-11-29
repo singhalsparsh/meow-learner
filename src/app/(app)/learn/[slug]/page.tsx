@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getQuestionBySlug, listQuestions } from "@/lib/content/load";
 import { ProblemWorkspace } from "@/components/workspace/ProblemWorkspace";
-import { GuidedOverlayHost } from "@/components/workspace/GuidedOverlay";
+import { GuidedTeacherOverlayHost } from "@/components/workspace/GuidedTeacherOverlay";
 
 type Params = Promise<{ slug: string }>;
 
@@ -29,7 +29,7 @@ export default async function ProblemPage({ params }: { params: Params }) {
   return (
     <>
       <ProblemWorkspace question={question} index={index} />
-      <GuidedOverlayHost question={question} />
+      <GuidedTeacherOverlayHost question={question} />
     </>
   );
 }
