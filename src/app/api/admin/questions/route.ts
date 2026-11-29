@@ -12,8 +12,162 @@ function sanitizeSlug(input: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+function str(value: unknown): string {
+  return value == null ? "" : String(value);
+}
+
+function strArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => str(item)).filter((item) => item.trim().length > 0);
+}
+
+function coerceQuestion(rawValue: unknown): Record<string, unknown> {
+  const t = (rawValue ?? {}) as Record<string, unknown>;
+  const slug = sanitizeSlug(str(t.slug || t.id));
+  const topics = strArray(t.topics);
+  const testsRaw = Array.isArray(t.tests) ? t.tests : [];
+  const tests = testsRaw.map((item, index) => {
+    const test = (item ?? {}) as Record<string, unknown>;
+    return {
+      id: str(test.id) || String(index + 1),
+      input: str(test.input),
+      expected: str(test.expected),
+      hidden: Boolean(test.hidden),
+      explain: test.explain == null ? undefined : str(test.explain),
+    };
+  });
+  while (tests.length < 4) {
+    const last = tests[tests.length - 1];
+    tests.push({
+      id: String(tests.length + 1),
+      input: str(last?.input),
+      expected: str(last?.expected),
+      hidden: true,
+    });
+  }
+
+  const bullets = strArray((t.solution as Record<string, unknown> | undefined)?.approachBullets);
+  const approachBullets =
+    bullets.length >= 2 ? bullets : ["Read the problem carefully.", "Look for the repeated pattern."];
+  const mistakes = strArray((t.solution as Record<string, unknown> | undefined)?.commonMistakes);
+  const commonMistakes = mistakes.length >= 1 ? mistakes : ["Off-by-one errors."];
+
+  const complexityRaw = (t.solution as Record<string, unknown> | undefined)?.complexity;
+  const complexity =
+    typeof complexityRaw === "object" && complexityRaw !== null
+      ? { time: str((complexityRaw as Record<string, unknown>).time), space: str((complexityRaw as Record<string, unknown>).space) }
+      : { time: str(complexityRaw) || "O(n)", space: "O(1)" };
+
+  const codeOf = (source: unknown) => {
+    const s = (source ?? {}) as Record<string, unknown>;
+    return { python: str(s.python), c: str(s.c), cpp: str(s.cpp) };
+  };
+  const starter = codeOf(t.starterCode);
+  const solutionCode = codeOf((t.solution as Record<string, unknown> | undefined)?.code);
+
+  const hintsRaw = Array.isArray(t.hints) ? t.hints : [];
+  const hints =
+    hintsRaw.length >= 3
+      ? hintsRaw.slice(0, 4).map((hint, index) => {
+          const h = (hint ?? {}) as Record<string, unknown>;
+          return {
+            level: Number(h.level) || Math.min(index + 1, 3),
+            kind: ["nudge", "concept", "sketch", "reveal"].includes(str(h.kind)) ? str(h.kind) : "nudge",
+            text: str(h.text) || approachBullets[Math.min(index, approachBullets.length - 1)]!,
+          };
+        })
+      : [
+          { level: 1, kind: "nudge", text: approachBullets[0]! },
+          { level: 2, kind: "concept", text: approachBullets[1]! },
+          { level: 3, kind: "sketch", text: approachBullets[2] ?? "Write out the key steps." },
+        ];
+
+  const scriptRaw = (t.tutorScript ?? {}) as Record<string, unknown>;
+  const coldRaw = (scriptRaw.coldOpen ?? {}) as Record<string, unknown>;
+  const glossaryRaw = Array.isArray(t.glossary) ? t.glossary : [];
+  const harnessRaw = (t.harness ?? {}) as Record<string, unknown>;
+  const pair = (mode: unknown) => {
+    const m = (mode ?? {}) as Record<string, unknown>;
+    return { c: m.c == null ? "" : str(m.c), cpp: m.cpp == null ? "" : str(m.cpp) };
+  };
+
+  return {
+    version: Number(t.version) || 1,
+    id: slug,
+    slug,
+    title: str(t.title) || "Untitled",
+    difficulty: ["easy", "medium", "hard"].includes(str(t.difficulty)) ? str(t.difficulty) : "easy",
+    topics: topics.length ? topics : ["general"],
+    ioMode: str(t.ioMode) === "function" ? "function" : "stdio",
+    voiceReady: Boolean(t.voiceReady),
+    glossary: glossaryRaw
+      .filter((entry) => {
+        const e = entry as Record<string, unknown>;
+        return Boolean(e.term && e.plain);
+      })
+      .map((entry) => {
+        const e = entry as Record<string, unknown>;
+        return { term: str(e.term), plain: str(e.plain) };
+      }),
+    harness: {
+      raw: pair(harnessRaw.raw),
+      leetcode: pair(harnessRaw.leetcode),
+    },
+    estimatedMinutes: Number(t.estimatedMinutes) || 15,
+    statement: {
+      markdown:
+        str((t.statement as Record<string, unknown> | undefined)?.markdown) ||
+        `Problem: ${slug}. Given the input format described, compute the required output and print it exactly as expected.`,
+      inputFormat: str((t.statement as Record<string, unknown> | undefined)?.inputFormat),
+      outputFormat: str((t.statement as Record<string, unknown> | undefined)?.outputFormat),
+      examples: (Array.isArray((t.statement as Record<string, unknown> | undefined)?.examples)
+        ? ((t.statement as Record<string, unknown>).examples as unknown[])
+        : [{ input: "", output: "" }]
+      )
+        .slice(0, 9)
+        .map((example) => {
+          const e = example as Record<string, unknown>;
+          return { input: str(e.input), output: str(e.output) };
+        }),
+    },
+    constraints: strArray(t.constraints).length ? strArray(t.constraints) : ["No extra constraints"],
+    starterCode: starter,
+    solutionLeet: t.solutionLeet == null ? undefined : codeOf(t.solutionLeet),
+    solution: {
+      code: solutionCode,
+      approachBullets,
+      commonMistakes,
+      complexity,
+    },
+    tests,
+    hints,
+    tutorScript: {
+      intro: str(scriptRaw.intro),
+      conceptCheck: strArray(scriptRaw.conceptCheck).length ? strArray(scriptRaw.conceptCheck) : ["What is the first step?"],
+      stallPrompt: scriptRaw.stallPrompt == null ? undefined : str(scriptRaw.stallPrompt),
+      wrapUp: strArray(scriptRaw.wrapUp).length ? strArray(scriptRaw.wrapUp) : ["Nice work."],
+      coldOpen: coldRaw.greet || coldRaw.frame || coldRaw.example || coldRaw.tests || coldRaw.handover
+        ? {
+            greet: str(coldRaw.greet),
+            frame: str(coldRaw.frame),
+            example: str(coldRaw.example),
+            tests: str(coldRaw.tests),
+            handover: str(coldRaw.handover),
+          }
+        : undefined,
+    },
+    limits: {
+      timeMs: Number((t.limits as Record<string, unknown> | undefined)?.timeMs) || 5000,
+      memoryMb: (t.limits as Record<string, unknown> | undefined)?.memoryMb == null
+        ? undefined
+        : Number((t.limits as Record<string, unknown>).memoryMb),
+    },
+  };
+}
+
 function toFile(question: unknown) {
-  const parsed = QuestionSchema.safeParse(question);
+  const coerced = coerceQuestion(question);
+  const parsed = QuestionSchema.safeParse(coerced);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
   }

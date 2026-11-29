@@ -7,9 +7,19 @@ interface Example {
   output: string;
 }
 interface TestCase {
+  id: string;
   input: string;
   expected: string;
   hidden: boolean;
+}
+interface HintItem {
+  level: number;
+  kind: string;
+  text: string;
+}
+interface Limits {
+  timeMs: number;
+  memoryMb?: number;
 }
 interface GlossaryEntry {
   term: string;
@@ -39,11 +49,14 @@ interface QuestionDraft {
   starterCode: { python: string; c: string; cpp: string };
   solution: {
     approachBullets: string[];
-    complexity: string;
+    commonMistakes: string[];
+    complexity: { time: string; space: string };
     code: { python: string; c: string; cpp: string };
   };
   tests: TestCase[];
+  hints: HintItem[];
   harness: { raw: HarnessPair; leetcode: HarnessPair };
+  limits: Limits;
   glossary: GlossaryEntry[];
   tutorScript: {
     intro: string;
@@ -74,13 +87,21 @@ function template(): QuestionDraft {
     constraints: ["1 <= n <= 100"],
     starterCode: { python: "", c: "// your code here", cpp: "// your code here" },
     solution: {
-      approachBullets: ["Explain the approach."],
-      complexity: "O(n)",
+      approachBullets: ["Read the problem carefully.", "Look for the repeated pattern."],
+      commonMistakes: ["Off-by-one errors."],
+      complexity: { time: "O(n)", space: "O(1)" },
       code: { python: "", c: "// solution", cpp: "// solution" },
     },
     tests: [
-      { input: "3\n1 2 3\n", expected: "6", hidden: false },
-      { input: "0\n", expected: "0", hidden: true },
+      { id: "1", input: "3\n1 2 3\n", expected: "6", hidden: false },
+      { id: "2", input: "0\n", expected: "0", hidden: true },
+      { id: "3", input: "1\n7\n", expected: "7", hidden: true },
+      { id: "4", input: "4\n-1 -2 -3 -4\n", expected: "-1", hidden: true },
+    ],
+    hints: [
+      { level: 1, kind: "nudge", text: "Look for the simplest pattern first." },
+      { level: 2, kind: "concept", text: "Try the two-pointer / running-total idea." },
+      { level: 3, kind: "sketch", text: "Write the key steps before coding." },
     ],
     harness: {
       raw: { c: "", cpp: "" },
@@ -94,6 +115,7 @@ function template(): QuestionDraft {
       wrapUp: [""],
       coldOpen: { greet: "", frame: "", example: "", tests: "", handover: "" },
     },
+    limits: { timeMs: 5000, memoryMb: 256 },
   };
 }
 
@@ -114,9 +136,13 @@ function normalizeQuestion(raw: Partial<QuestionDraft>): QuestionDraft {
       ...base.solution,
       ...(raw.solution ?? {}),
       approachBullets: raw.solution?.approachBullets ?? base.solution.approachBullets,
+      commonMistakes: raw.solution?.commonMistakes ?? base.solution.commonMistakes,
+      complexity: { ...base.solution.complexity, ...(raw.solution?.complexity ?? {}) },
       code: { ...base.solution.code, ...(raw.solution?.code ?? {}) },
     },
     tests: raw.tests ?? base.tests,
+    hints: raw.hints ?? base.hints,
+    limits: { ...base.limits, ...(raw.limits ?? {}) },
     harness: {
       raw: { ...base.harness.raw, ...(raw.harness?.raw ?? {}) },
       leetcode: { ...base.harness.leetcode, ...(raw.harness?.leetcode ?? {}) },
@@ -610,14 +636,71 @@ export function AdminPage() {
               <Field label="Approach bullets">
                 <StringList values={q.solution.approachBullets} onChange={(next) => set("solution", { ...q.solution, approachBullets: next })} placeholder="Explain a step of the approach" />
               </Field>
-              <Field label="Complexity">
-                <input value={q.solution.complexity} onChange={(e) => set("solution", { ...q.solution, complexity: e.target.value })} placeholder="O(n)" className={FIELD_CLASS} />
-              </Field>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Time complexity">
+                  <input value={q.solution.complexity.time} onChange={(e) => set("solution", { ...q.solution, complexity: { ...q.solution.complexity, time: e.target.value } })} placeholder="O(n)" className={FIELD_CLASS} />
+                </Field>
+                <Field label="Space complexity">
+                  <input value={q.solution.complexity.space} onChange={(e) => set("solution", { ...q.solution, complexity: { ...q.solution.complexity, space: e.target.value } })} placeholder="O(1)" className={FIELD_CLASS} />
+                </Field>
+              </div>
               {(["python", "c", "cpp"] as const).map((lang) => (
                 <Field key={lang} label={`Solution code — ${lang.toUpperCase()}`}>
                   <textarea value={q.solution.code[lang]} onChange={(e) => set("solution", { ...q.solution, code: { ...q.solution.code, [lang]: e.target.value } })} rows={4} className={FIELD_CLASS} />
                 </Field>
               ))}
+            </div>
+          </div>
+
+          <div className={CARD_CLASS}>
+            <h2 className="text-sm font-semibold text-foreground">Hints & limits</h2>
+            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <p className={LABEL_CLASS}>Hints (1–4)</p>
+                <div className="mt-2 space-y-2">
+                  {q.hints.map((hint, i) => (
+                    <div key={i} className="grid grid-cols-[64px_1fr_auto] items-center gap-1.5">
+                      <select
+                        value={hint.level}
+                        onChange={(e) => set("hints", q.hints.map((h, idx) => (idx === i ? { ...h, level: Number(e.target.value) } : h)))}
+                        className={FIELD_CLASS}
+                      >
+                        {[1, 2, 3].map((level) => (
+                          <option key={level} value={level}>{level}</option>
+                        ))}
+                      </select>
+                      <input
+                        value={hint.text}
+                        onChange={(e) => set("hints", q.hints.map((h, idx) => (idx === i ? { ...h, text: e.target.value } : h)))}
+                        placeholder="hint text"
+                        className={FIELD_CLASS}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => set("hints", q.hints.filter((_, idx) => idx !== i))}
+                        className="rounded-lg border border-border px-2 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => set("hints", [...q.hints, { level: Math.min(q.hints.length + 1, 3), kind: "nudge", text: "" }])}
+                    className="rounded-lg border border-border px-2.5 py-1 text-xs text-foreground hover:bg-surface-2"
+                  >
+                    + Hint
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 content-start">
+                <Field label="Time limit (ms)">
+                  <input type="number" value={q.limits.timeMs} onChange={(e) => set("limits", { ...q.limits, timeMs: Number(e.target.value) || 5000 })} className={FIELD_CLASS} />
+                </Field>
+                <Field label="Memory limit (MB)">
+                  <input type="number" value={q.limits.memoryMb ?? ""} onChange={(e) => set("limits", { ...q.limits, memoryMb: e.target.value ? Number(e.target.value) : undefined })} className={FIELD_CLASS} />
+                </Field>
+              </div>
             </div>
           </div>
 
@@ -641,7 +724,7 @@ export function AdminPage() {
               ))}
               <button
                 type="button"
-                onClick={() => set("tests", [...q.tests, { input: "", expected: "", hidden: false }])}
+                onClick={() => set("tests", [...q.tests, { id: String(q.tests.length + 1), input: "", expected: "", hidden: false }])}
                 className="rounded-lg border border-border px-2.5 py-1 text-xs text-foreground hover:bg-surface-2"
               >
                 + Test case
