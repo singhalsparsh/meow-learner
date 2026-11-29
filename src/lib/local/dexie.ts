@@ -5,6 +5,9 @@ import type { Question } from "@/lib/content/schema";
  * Local store — the source of truth during a session. Layout matches the
  * brief's §5.4 schema exactly. The `progress` table is keyed by the compound
  * key [userId+questionId] so 'anon' and signed-in rows coexist.
+ *
+ * v2 (Phase 2) adds the `code` store — per-question per-language editor
+ * content, keyed [userId+questionId+lang] — preserving all v1 data.
  */
 export type ProgressState = "not_started" | "learning" | "solved";
 
@@ -44,11 +47,20 @@ export interface MetaRow {
   value: string | number | boolean | null;
 }
 
+export interface CodeRow {
+  userId: string;
+  questionId: string;
+  lang: string;
+  source: string;
+  updatedAt: number;
+}
+
 export class MeowDB extends Dexie {
   progress!: Table<ProgressRow, [string, string]>;
   attempts!: Table<AttemptRow, number>;
   content!: Table<ContentRow, string>;
   meta!: Table<MetaRow, string>;
+  code!: Table<CodeRow, [string, string, string]>;
 
   constructor() {
     super("meow-learners");
@@ -57,6 +69,13 @@ export class MeowDB extends Dexie {
       attempts: "++localId, [userId+questionId], userId, dirty, createdAt",
       content: "slug, version",
       meta: "key",
+    });
+    this.version(2).stores({
+      progress: "[userId+questionId], userId, questionId, dirty, updatedAt",
+      attempts: "++localId, [userId+questionId], userId, dirty, createdAt",
+      content: "slug, version",
+      meta: "key",
+      code: "[userId+questionId+lang], userId, questionId, lang, updatedAt",
     });
   }
 }
