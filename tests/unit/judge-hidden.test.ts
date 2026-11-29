@@ -112,8 +112,7 @@ describe("judge — hidden tests never leak", () => {
 
   it("reports AC only when output matches", async () => {
     const outcomes = await runTests(questionFixture(), "python", "source", {
-      runner: async (_lang, _source, _stdin, _timeMs) =>
-        rawRun({ stdout: "0 1" }),
+      runner: async () => rawRun({ stdout: "0 1" }),
     });
     expect(outcomes[0]!.passed).toBe(true);
     expect(outcomes[0]!.result.verdict).toBe("AC");

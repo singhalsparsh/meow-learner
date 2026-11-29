@@ -16,10 +16,21 @@ import { resolveAuthPageRedirect } from "@/lib/auth-pass-through";
  *   sync route handlers call `auth()` and enforce 401 themselves); the webhook
  *   route is intentionally excluded — it verifies via svix instead.
  */
+/**
+ * Dev-only e2e bypass (B5.4): when `MEOW_E2E_MODE=true` (set by the Playwright
+ * webServer) and the request carries `x-meow-e2e: 1`, /learn gates are skipped
+ * so the test can exercise the real page without a Clerk session. This is
+ * strictly opt-in — production never sets the env, so the gate is unchanged.
+ */
+const E2E_MODE = process.env.MEOW_E2E_MODE === "true";
+
 export default clerkMiddleware(async (auth, req) => {
   const { pathname } = req.nextUrl;
 
   if (pathname === "/learn" || pathname.startsWith("/learn/")) {
+    if (E2E_MODE && req.headers.get("x-meow-e2e") === "1") {
+      return;
+    }
     await auth.protect();
     return;
   }
