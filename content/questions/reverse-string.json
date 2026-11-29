@@ -30,9 +30,9 @@
     "Any character is allowed, including spaces and punctuation."
   ],
   "starterCode": {
-    "python": "def main() -> None:\n    s = input()\n\n    # your code here\n\n\nif __name__ == \"__main__\":\n    main()\n",
-    "c": "#include <stdio.h>\n\nint main(void) {\n    char buf[100001];\n    if (fgets(buf, sizeof buf, stdin) == NULL) return 0;\n\n    /* your code here */\n\n    return 0;\n}\n",
-    "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    string s;\n    getline(cin, s);\n\n    // your code here\n\n    return 0;\n}\n"
+    "python": "class Solution:\n    def reverseString(self, s: str) -> str:\n        # your code here\n        return \"\"\n",
+    "c": "/**\n * Note: The returned string must be malloced, assume caller calls free().\n */\nchar* reverseString(char* s) {\n    // your code here\n    return \"\";\n}\n",
+    "cpp": "class Solution {\npublic:\n    string reverseString(string s) {\n        // your code here\n        return \"\";\n    }\n};\n"
   },
   "tests": [
     { "id": "t1", "input": "hello", "expected": "olleh", "hidden": false },

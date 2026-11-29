@@ -47,11 +47,14 @@ export interface MetaRow {
   value: string | number | boolean | null;
 }
 
+export type StarterMode = "raw" | "leetcode";
+
 export interface CodeRow {
   userId: string;
   questionId: string;
   lang: string;
-  source: string;
+  mode: StarterMode;
+  code: string;
   updatedAt: number;
 }
 
@@ -60,7 +63,7 @@ export class MeowDB extends Dexie {
   attempts!: Table<AttemptRow, number>;
   content!: Table<ContentRow, string>;
   meta!: Table<MetaRow, string>;
-  code!: Table<CodeRow, [string, string, string]>;
+  code!: Table<CodeRow, [string, string, string, string]>;
 
   constructor() {
     super("meow-learners");
@@ -75,7 +78,20 @@ export class MeowDB extends Dexie {
       attempts: "++localId, [userId+questionId], userId, dirty, createdAt",
       content: "slug, version",
       meta: "key",
-      code: "[userId+questionId+lang], userId, questionId, lang, updatedAt",
+      code: "[userId+questionId+lang], updatedAt",
+    });
+    /**
+     * v3 (Phase 2A revision): the code store keys by [userId+questionId+lang+mode]
+     * so the Raw and LeetCode starter versions keep independent drafts. Pre-v3
+     * rows (no mode) survive the upgrade keyed with mode === undefined and are
+     * simply not read by the new mode-aware API.
+     */
+    this.version(3).stores({
+      progress: "[userId+questionId], userId, questionId, dirty, updatedAt",
+      attempts: "++localId, [userId+questionId], userId, dirty, createdAt",
+      content: "slug, version",
+      meta: "key",
+      code: "[userId+questionId+lang+mode], updatedAt",
     });
   }
 }

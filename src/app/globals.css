@@ -66,6 +66,7 @@
   --surface-2: #1f1917;
   --accent-2: #c96f4a;
   --success: #7bc47f;
+  --text: #f4ede6;
   --background: #100d0c;
   --foreground: #f4ede6;
   --card: #171311;
@@ -138,4 +139,24 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Thin custom scrollbar for workspace panes */
+.meow-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.meow-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.meow-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.meow-scroll::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 8px;
+}
+.meow-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
 }

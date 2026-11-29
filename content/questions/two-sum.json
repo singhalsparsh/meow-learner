@@ -25,9 +25,9 @@
     "Exactly one valid pair exists in each test."
   ],
   "starterCode": {
-    "python": "def main() -> None:\n    n = int(input())\n    nums = list(map(int, input().split()))\n    target = int(input())\n\n    # your code here\n\n\nif __name__ == \"__main__\":\n    main()\n",
-    "c": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    int n;\n    if (scanf(\"%d\", &n) != 1) return 0;\n    int *nums = malloc(sizeof(int) * (size_t)n);\n    for (int i = 0; i < n; i++) scanf(\"%d\", &nums[i]);\n    int target;\n    scanf(\"%d\", &target);\n\n    /* your code here */\n\n    free(nums);\n    return 0;\n}\n",
-    "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    int n;\n    if (!(cin >> n)) return 0;\n    vector<long long> nums(n);\n    for (auto &x : nums) cin >> x;\n    long long target;\n    cin >> target;\n\n    // your code here\n\n    return 0;\n}\n"
+    "python": "class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        # your code here\n        return []\n",
+    "c": "/**\n * Note: The returned array must be malloced, assume caller calls free().\n */\nint* twoSum(int* nums, int numsSize, int target, int* returnSize) {\n    // your code here\n    *returnSize = 2;\n    return NULL;\n}\n",
+    "cpp": "class Solution {\npublic:\n    vector<int> twoSum(vector<int>& nums, int target) {\n        // your code here\n        return {};\n    }\n};\n"
   },
   "tests": [
     { "id": "t1", "input": "4\n2 7 11 15\n9", "expected": "0 1", "hidden": false },

@@ -43,7 +43,8 @@ export function LearnList({ questions }: { questions: Question[] }) {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto h-full w-full max-w-[1120px] flex-1 overflow-y-auto px-4 py-8 sm:px-6">
+      <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h1 className="font-heading text-3xl font-semibold">Problems</h1>
         <p className="text-sm text-muted-foreground">
@@ -81,6 +82,7 @@ export function LearnList({ questions }: { questions: Question[] }) {
             </Card>
           );
         })}
+      </div>
       </div>
     </div>
   );

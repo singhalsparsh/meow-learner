@@ -3,6 +3,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Header } from "@/components/layout/Header";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
+import { ServiceWorkerRegister } from "@/components/workspace/ServiceWorkerRegister";
 
 /**
  * Authenticated app shell. ClerkProvider lives ONLY here (and in the auth
@@ -12,12 +13,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <ClerkProvider>
       <TooltipProvider delayDuration={200}>
-        <div className="flex min-h-dvh flex-col">
+        <div className="flex h-dvh flex-col overflow-hidden">
+          <ServiceWorkerRegister />
           <OfflineBanner />
           <Header />
-          <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 py-8 sm:px-6">
-            {children}
-          </main>
+          <main className="flex min-h-0 flex-1 overflow-hidden">{children}</main>
         </div>
       </TooltipProvider>
     </ClerkProvider>

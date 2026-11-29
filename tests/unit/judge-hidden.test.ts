@@ -117,4 +117,43 @@ describe("judge — hidden tests never leak", () => {
     expect(outcomes[0]!.passed).toBe(true);
     expect(outcomes[0]!.result.verdict).toBe("AC");
   });
+
+  it("refuses ioMode 'function' questions with the Phase 5 message", async () => {
+    const q = questionFixture();
+    q.ioMode = "function";
+    await expect(runTests(q, "python", "source", { runner: async () => rawRun() })).rejects.toThrow(
+      "This question needs the function harness, coming in Phase 5.",
+    );
+  });
+
+  it("visibleOnly runs only the non-hidden tests", async () => {
+    const seen: string[] = [];
+    const outcomes = await runTests(questionFixture(), "python", "source", {
+      visibleOnly: true,
+      runner: async (_lang, _source, stdin) => {
+        seen.push(stdin);
+        return rawRun({ stdout: "0 1" });
+      },
+    });
+    expect(seen).toEqual(["in-visible"]);
+    expect(outcomes).toHaveLength(1);
+    expect(outcomes[0]!.hidden).toBe(false);
+  });
+
+  it("strips hidden stdout/stderr/diagnostics from the outcome", async () => {
+    const outcomes = await runTests(questionFixture(), "python", "source", {
+      all: true,
+      runner: async (_lang, _source, stdin) => {
+        if (stdin === "SECRET-INPUT") {
+          return rawRun({ stdout: "leak", stderr: "trace", diagnostics: "boom" });
+        }
+        return rawRun({ stdout: "0 1" });
+      },
+    });
+    const hidden = outcomes[1]!;
+    expect(hidden.result.stdout).toBe("");
+    expect(hidden.result.stderr).toBe("");
+    expect(hidden.result.diagnostics).toBeUndefined();
+    expect(JSON.stringify(hidden)).not.toContain("leak");
+  });
 });

@@ -9,6 +9,8 @@ declare module "@live-codes/clang-wasm" {
     output: string;
     errors: string[];
     exitCode: number | null;
+    compileMs?: number;
+    runMs?: number | null;
     timedOut?: boolean;
   }
 

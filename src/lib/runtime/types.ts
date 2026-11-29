@@ -35,3 +35,5 @@ export interface TestOutcome {
 export const SOURCE_CAP_BYTES = 64 * 1024;
 export const STDOUT_CAP_BYTES = 64 * 1024;
 export const STDOUT_TRUNCATE_MARKER = "\n… [output truncated at 64 KB]";
+export const STDERR_CAP_BYTES = 32 * 1024;
+export const STDERR_TRUNCATE_MARKER = "\n… [stderr truncated at 32 KB]";
