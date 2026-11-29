@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Fraunces, Source_Sans_3 } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { ModeToggle } from "@/components/ui/ModeToggle";
 import "./globals.css";
 
 const display = Fraunces({
@@ -30,6 +31,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-dvh bg-background text-foreground antialiased">
         {children}
         <ThemeToggle />
+        <div className="fixed right-[3.75rem] top-4 z-[60]">
+          <ModeToggle />
+        </div>
         <Toaster />
       </body>
     </html>

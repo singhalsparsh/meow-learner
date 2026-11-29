@@ -94,6 +94,13 @@ export function VoiceDock({ question }: { question: Question }) {
   const [listening, setListening] = useState(false);
   const [muted, setMuted] = useState(false);
   const [hasRec, setHasRec] = useState(false);
+  const [simple] = useState(() => {
+    try {
+      return window.localStorage.getItem("mow.mode") === "simple";
+    } catch {
+      return false;
+    }
+  });
   const lastUserRef = useRef("");
   const pendingQRef = useRef<string | null>(null);
   const launch = useJudgeStore((s) => s.launch);
@@ -378,11 +385,13 @@ export function VoiceDock({ question }: { question: Question }) {
     acceptUser(text);
   };
 
+  if (simple) return null;
+
   if (!open) {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm text-foreground shadow-xl"
+        className="liquid-glass fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full px-4 py-2 text-sm text-foreground shadow-xl"
       >
         <Mochi variant="curl" size={22} className="text-accent" /> Mochi
       </button>

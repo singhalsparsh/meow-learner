@@ -33,7 +33,7 @@ export function Hero() {
         </div>
 
         <div aria-hidden="true" className="pointer-events-none select-none">
-          <div className="rounded-2xl border border-border bg-surface p-6">
+          <div className="liquid-glass rounded-2xl p-6">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <span className="font-heading text-sm font-semibold">two-sum · python</span>
               <span className="flex gap-1.5">
@@ -67,7 +67,7 @@ export function Hero() {
                 {"\n"}  <span className="text-muted-foreground"># your code here</span>
               </code>
             </pre>
-            <div className="mt-4 flex items-start gap-3 rounded-xl border border-border bg-surface-2 p-4">
+            <div className="liquid-glass mt-4 flex items-start gap-3 rounded-xl p-4">
               <Mochi variant="happy" size={40} className="mt-1 shrink-0 text-accent" />
               <p className="text-sm leading-relaxed text-foreground">
                 “Two of six passed, and the one that broke is the empty array. What does your loop

@@ -119,6 +119,12 @@ export function TutorPane({ question }: { question: Question }) {
   const codeExcerpt = snapshot.source.split("\n").slice(0, 40).join("\n");
 
   const respondWithModel = async (text: string) => {
+    if (simpleRef.current) {
+      pushAssistant(
+        "Simple mode is on — Mochi runs without AI or voice. Use the hint, reveal, and judge controls.",
+      );
+      return;
+    }
     const codeAsk =
       /(?:write|give|show|need|want|ask|can you|please).{0,18}(?:solution|code)|^solution(?: please)?$|^code(?: please)?$|implement|^code$/i.test(
         text,
@@ -198,6 +204,18 @@ export function TutorPane({ question }: { question: Question }) {
       }
     }
   };
+
+  const simpleRef = useRef(false);
+  const [simple] = useState(() => {
+    try {
+      return window.localStorage.getItem("mow.mode") === "simple";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    simpleRef.current = simple;
+  }, [simple]);
 
   const prevSlugRef = useRef(question.slug);
   useEffect(() => {

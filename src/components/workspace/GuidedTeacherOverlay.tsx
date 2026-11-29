@@ -122,8 +122,15 @@ function buildLesson(question: Question): LessonSegment[] {
 
 export function GuidedTeacherOverlayHost({ question }: { question: Question }) {
   const [open, setOpen] = useState(true);
+  const [simple] = useState(() => {
+    try {
+      return window.localStorage.getItem("mow.mode") === "simple";
+    } catch {
+      return false;
+    }
+  });
 
-  if (!question.voiceReady || !open) return null;
+  if (simple || !question.voiceReady || !open) return null;
 
   return (
     <GuidedTeacherOverlay question={question} onDone={() => setOpen(false)} />
