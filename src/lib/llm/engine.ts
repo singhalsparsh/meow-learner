@@ -34,6 +34,13 @@ export class EngineUnavailable extends Error {
   }
 }
 
+export interface EngineProgress {
+  progress: number; // 0..1
+  loadedBytes: number;
+  totalBytes: number;
+  speedBps: number;
+}
+
 const IDLE_UNLOAD_MS = 10 * 60 * 1000;
 const PROBE_PROMPT = "Say the numbers one two three four five six seven eight nine ten.";
 
@@ -94,14 +101,31 @@ function pickModelEntry(list: readonly ModelEntry[]): ModelEntry {
   throw new EngineUnavailable("No small Qwen2.5 model found in the web-llm manifest.");
 }
 
-async function createEngine(): Promise<LLMEngine> {
+async function createEngine(onProgress?: (p: EngineProgress) => void): Promise<LLMEngine> {
   const { CreateWebWorkerMLCEngine, prebuiltAppConfig } = await import("@mlc-ai/web-llm");
   const worker = new Worker(new URL("./llm.worker.mjs", import.meta.url), { type: "module" });
   const manifest = prebuiltAppConfig as unknown as { model_list?: ModelEntry[] };
   const entry = pickModelEntry(manifest.model_list ?? []);
   assertUpstreamOnly(entry);
 
-  const handle = await CreateWebWorkerMLCEngine(worker, String(entry.model_id ?? entry.model));
+  let lastLoaded = 0;
+  let lastAt = 0;
+  const handle = await CreateWebWorkerMLCEngine(worker, String(entry.model_id ?? entry.model), {
+    initProgressCallback: (report: { progress?: number; loaded?: number; total?: number }) => {
+      const now = performance.now();
+      const loaded = report.loaded ?? 0;
+      const speedBps =
+        lastAt > 0 && now > lastAt ? ((loaded - lastLoaded) / ((now - lastAt) / 1000)) : 0;
+      lastLoaded = loaded;
+      lastAt = now;
+      onProgress?.({
+        progress: report.progress ?? (report.total ? loaded / report.total : 0),
+        loadedBytes: loaded,
+        totalBytes: report.total ?? 0,
+        speedBps: Math.max(0, speedBps),
+      });
+    },
+  } as never);
 
   let lastTokensPerSec = 0;
 
@@ -152,10 +176,10 @@ async function createEngine(): Promise<LLMEngine> {
 }
 
 /** Lazily create/reuse the engine. Throws EngineUnavailable on any failure. */
-export async function ensureEngine(): Promise<LLMEngine> {
+export async function ensureEngine(options?: { onProgress?: (p: EngineProgress) => void }): Promise<LLMEngine> {
   if (engine) return engine;
   if (enginePromise) return enginePromise;
-  enginePromise = createEngine()
+  enginePromise = createEngine(options?.onProgress)
     .then((created) => {
       engine = created;
       scheduleIdleUnload();

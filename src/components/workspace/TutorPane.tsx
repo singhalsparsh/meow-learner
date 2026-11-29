@@ -10,7 +10,7 @@ import { createSession, executeIntent, type TutorSession } from "@/lib/tutor/too
 import { assembleContext } from "@/lib/tutor/context";
 import { guardReply, SAFE_CARD } from "@/lib/tutor/leak-guard";
 import { SYSTEM_PROMPT, OUTPUT_LIMITS } from "@/lib/tutor/prompts";
-import { ensureEngine, EngineUnavailable, type LLMChatMessage } from "@/lib/llm/engine";
+import { ensureEngine, EngineUnavailable, type EngineProgress, type LLMChatMessage } from "@/lib/llm/engine";
 import { persistMode, requestPersistentStorage, resolveDeviceTier, type TutorMode } from "@/lib/llm/deviceTier";
 
 const MODEL_INTENTS = new Set(["chit_chat", "user_asks_concept"]);
@@ -28,22 +28,38 @@ export function TutorPane({ question }: { question: Question }) {
   const [busy, setBusy] = useState(false);
   const [engineError, setEngineError] = useState<string | null>(null);
   const [engineReady, setEngineReady] = useState(false);
+  const [loadState, setLoadState] = useState<{
+    phase: "idle" | "loading";
+    progress: number;
+    loadedBytes: number;
+    totalBytes: number;
+    speedBps: number;
+  }>({ phase: "idle", progress: 0, loadedBytes: 0, totalBytes: 0, speedBps: 0 });
 
   const wake = async () => {
     setBusy(true);
     setEngineError(null);
+    setLoadState((w) => ({ ...w, phase: "loading", progress: 0 }));
     try {
       await requestPersistentStorage();
-      engineRef.current = await ensureEngine();
+      engineRef.current = await ensureEngine({
+        onProgress: (p: EngineProgress) =>
+          setLoadState((w) => ({
+            ...w,
+            progress: p.progress,
+            loadedBytes: p.loadedBytes,
+            totalBytes: p.totalBytes,
+            speedBps: p.speedBps,
+          })),
+      });
       setEngineReady(true);
       persistMode("llm");
       setMode("llm");
     } catch (error) {
-      setEngineError(
-        error instanceof EngineUnavailable ? error.message : String(error),
-      );
+      setEngineError(error instanceof EngineUnavailable ? error.message : String(error));
     } finally {
       setBusy(false);
+      setLoadState((w) => ({ ...w, phase: "idle" }));
     }
   };
 
@@ -174,11 +190,31 @@ export function TutorPane({ question }: { question: Question }) {
                   data-tutor-wake
                   disabled={busy}
                   onClick={() => void wake()}
-                  className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                  className="relative shrink-0 overflow-hidden rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                  style={
+                    loadState.phase === "loading"
+                      ? {
+                          background: `linear-gradient(90deg, color-mix(in srgb, var(--accent) 70%, transparent) ${Math.round(loadState.progress * 100)}%, var(--accent) ${Math.round(loadState.progress * 100)}%)`,
+                        }
+                      : undefined
+                  }
                 >
-                  {busy ? "Loading…" : "Wake Mochi"}
+                  <span className="relative z-10">
+                    {loadState.phase === "loading"
+                      ? `${Math.round(loadState.progress * 100)}%`
+                      : busy
+                        ? "Loading…"
+                        : "Wake Mochi"}
+                  </span>
                 </button>
               </div>
+              {loadState.phase === "loading" && (
+                <div className="mt-1.5 text-[11px] text-muted-foreground">
+                  {loadState.speedBps > 0 && `${(loadState.speedBps / 1048576).toFixed(1)} MB/s · `}
+                  {(loadState.loadedBytes / 1048576).toFixed(1)} MB
+                  {loadState.totalBytes > 0 ? ` of ${(loadState.totalBytes / 1048576).toFixed(1)} MB` : ""}
+                </div>
+              )}
               {engineError && (
                 <p className="mt-2 text-xs text-accent">{engineError}</p>
               )}
