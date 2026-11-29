@@ -57,24 +57,31 @@ interface ModelEntry {
   model_lib?: string;
 }
 
-const MODEL_HOST_SUFFIX = "huggingface.co";
-
 /**
- * Hard guarantee: the model and its weight shards are fetched from Hugging
- * Face directly. Our server never downloads, proxies or re-hosts model bytes.
- * This throws if a manifest entry points anywhere else.
+ * Upstream hosts allowed for model bytes. Weights/shards come from Hugging
+ * Face; the compiled wasm library comes from MLC's official binary host. Our
+ * server never downloads, proxies or re-hosts any of it.
  */
-function assertHuggingFaceOnly(entry: ModelEntry): void {
+function isAllowedUpstreamHost(url: string): boolean {
+  try {
+    const hostname = new URL(url).hostname;
+    if (hostname === "huggingface.co" || hostname.endsWith(".huggingface.co")) {
+      return true;
+    }
+    if (hostname === "raw.githubusercontent.com") {
+      return url.includes("/mlc-ai/binary-mlc-llm-libs/");
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function assertUpstreamOnly(entry: ModelEntry): void {
   const urls = [entry.model_lib].filter((u): u is string => Boolean(u));
   for (const url of urls) {
-    let hostname = "";
-    try {
-      hostname = new URL(url).hostname;
-    } catch {
-      hostname = "";
-    }
-    if (hostname && !hostname.endsWith(MODEL_HOST_SUFFIX)) {
-      throw new EngineUnavailable(`Refusing non-HuggingFace model URL: ${url}`);
+    if (!isAllowedUpstreamHost(url)) {
+      throw new EngineUnavailable(`Refusing non-upstream model URL: ${url}`);
     }
   }
 }
@@ -92,7 +99,7 @@ async function createEngine(): Promise<LLMEngine> {
   const worker = new Worker(new URL("./llm.worker.mjs", import.meta.url), { type: "module" });
   const manifest = prebuiltAppConfig as unknown as { model_list?: ModelEntry[] };
   const entry = pickModelEntry(manifest.model_list ?? []);
-  assertHuggingFaceOnly(entry);
+  assertUpstreamOnly(entry);
 
   const handle = await CreateWebWorkerMLCEngine(worker, String(entry.model_id ?? entry.model));
 
