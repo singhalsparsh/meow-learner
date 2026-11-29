@@ -143,6 +143,24 @@ async function createEngine(onProgress?: (p: EngineProgress) => void): Promise<L
   const entry = pickModelEntry(manifest.model_list ?? []);
   assertUpstreamOnly(entry);
 
+  // Preflight the wasm library so a missing upstream artifact fails loudly and
+  // clearly instead of a cryptic Cache.add("Request failed") error.
+  if (entry.model_lib) {
+    try {
+      const head = await fetch(entry.model_lib, { method: "HEAD" });
+      if (!head.ok) {
+        throw new EngineUnavailable(
+          `DeepSeek-R1-1.5B webgpu library is not published by MLC for this web-llm build (HTTP ${head.status}). ` +
+            `No fallback is used; the model can't load until this artifact exists upstream.`,
+        );
+      }
+    } catch (error) {
+      if (error instanceof EngineUnavailable) throw error;
+      // transient network failure during preflight — let the real load attempt
+      // report it with its own error.
+    }
+  }
+
   let lastLoaded = 0;
   let lastAt = 0;
   const handle = await withTimeout(
