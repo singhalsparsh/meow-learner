@@ -125,7 +125,7 @@ export function SubmissionReport({ question }: { question: Question }) {
       </section>
 
       <p className="mt-6 text-[11px] text-muted-foreground">
-        Language: {snapshot.lang === "cpp" ? "C++" : "C"} · starter: {snapshot.mode === "leetcode" ? "LeetCode" : "Raw"}
+        Language: {snapshot.lang === "cpp" ? "C++" : "C"} · starter: Raw
       </p>
     </main>
   );

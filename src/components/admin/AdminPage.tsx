@@ -601,31 +601,24 @@ export function AdminPage() {
             <h2 className="text-sm font-semibold text-foreground">Driver / Wrapper (hidden — inject with {"{{USER_CODE}}"})</h2>
             <p className="mt-1 text-[11px] text-muted-foreground">
               If set, the compiled program is this wrapper with the student code injected at {"{{USER_CODE}}"}.
-              Leave empty to use the built-in auto driver per mode.
+              Leave empty to use the built-in auto driver.
             </p>
-            <div className="mt-3 space-y-4">
-              {(["raw", "leetcode"] as const).map((mode) => (
-                <div key={mode}>
-                  <p className="text-xs font-medium text-foreground">{mode === "raw" ? "Raw mode" : "LeetCode mode"}</p>
-                  <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {(["cpp", "c"] as const).map((lang) => (
-                      <Field key={lang} label={lang.toUpperCase()}>
-                        <textarea
-                          value={q.harness[mode][lang]}
-                          onChange={(e) =>
-                            set("harness", {
-                              ...q.harness,
-                              [mode]: { ...q.harness[mode], [lang]: e.target.value },
-                            })
-                          }
-                          rows={5}
-                          placeholder={`${lang.toUpperCase()} wrapper template … {{USER_CODE}}`}
-                          className={FIELD_CLASS}
-                        />
-                      </Field>
-                    ))}
-                  </div>
-                </div>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {(["cpp", "c"] as const).map((lang) => (
+                <Field key={lang} label={lang.toUpperCase()}>
+                  <textarea
+                    value={q.harness.raw[lang]}
+                    onChange={(e) =>
+                      set("harness", {
+                        ...q.harness,
+                        raw: { ...q.harness.raw, [lang]: e.target.value },
+                      })
+                    }
+                    rows={5}
+                    placeholder={`${lang.toUpperCase()} wrapper template … {{USER_CODE}}`}
+                    className={FIELD_CLASS}
+                  />
+                </Field>
               ))}
             </div>
           </div>

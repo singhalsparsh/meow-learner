@@ -463,23 +463,23 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
 
             {stage === "lang" && (
               <div>
-                <p className="text-sm text-foreground">Language and starter mode</p>
+                <p className="text-sm text-foreground">Choose your language</p>
                 <p className="mt-1 text-[11px] text-muted-foreground">headphones recommended · monitored</p>
-                <div className="mx-auto mt-4 grid w-80 grid-cols-2 gap-2">
-                  {([["c", "Raw"], ["c", "LeetCode"], ["cpp", "Raw"], ["cpp", "LeetCode"]] as const).map(([lang, mode]) => (
+                <div className="mx-auto mt-4 grid w-72 grid-cols-2 gap-2">
+                  {(["c", "cpp"] as const).map((lang) => (
                     <button
-                      key={`${lang}-${mode}`}
+                      key={lang}
                       onClick={() => {
                         try {
                           window.localStorage.setItem(`mow.learn.lang.${question.slug}`, lang);
-                          window.localStorage.setItem(`mow.learn.starterMode.${question.slug}`, mode);
+                          window.localStorage.setItem(`mow.learn.starterMode.${question.slug}`, "raw");
                           window.localStorage.setItem(`mow.guided.locked.${question.slug}`, "1");
                         } catch { /* ignore */ }
                         setStage("mic");
                       }}
                       className="rounded-xl border border-border bg-surface-2 p-3 text-center text-sm font-medium text-foreground transition-colors hover:bg-surface"
                     >
-                      {lang === "cpp" ? "C++" : "C"} · {mode}
+                      {lang === "cpp" ? "C++" : "C"}
                     </button>
                   ))}
                 </div>

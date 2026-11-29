@@ -175,10 +175,7 @@ export function VoiceDock({ question }: { question: Question }) {
           return;
         case "code": {
           const lang = snapshot.lang === "c" ? "c" : "cpp";
-          const leet = snapshot.mode === "leetcode";
-          const src = leet
-            ? (question.solutionLeet?.[lang] ?? question.solution.code[lang] ?? "")
-            : (question.solution.code[lang] ?? "");
+          const src = question.solution.code[lang] ?? "";
           useJudgeStore.getState().propose({ lang, source: src });
           await say("Reference solution written to your editor.");
           return;

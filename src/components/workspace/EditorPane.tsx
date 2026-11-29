@@ -228,37 +228,7 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
           {starterMode === "raw" ? `scratch.${activeLang.ext}` : activeLang.filename}
         </span>
 
-        {guidedLocked ? (
-          <span className="ml-2 rounded-md bg-surface-2 px-2.5 py-1 text-xs font-medium text-foreground">
-            {starterMode === "raw" ? "Raw" : "LeetCode"}
-          </span>
-        ) : (
-          <div
-            className="ml-2 flex items-center gap-0.5 rounded-lg border border-border bg-surface-2 p-0.5"
-            role="group"
-            aria-label="Starter version"
-          >
-            {STARTER_MODES.map((mode) => (
-              <button
-                key={mode.id}
-                type="button"
-                aria-pressed={starterMode === mode.id}
-                onClick={() => {
-                  flushSave();
-                  setStarterMode(mode.id);
-                }}
-                className={
-                  "rounded-md px-2.5 py-1 text-xs transition-colors " +
-                  (starterMode === mode.id
-                    ? "bg-accent/15 text-foreground"
-                    : "text-muted-foreground hover:text-foreground")
-                }
-              >
-                {mode.label}
-              </button>
-            ))}
-          </div>
-        )}
+
 
         <div className="ml-auto flex items-center gap-1">
           <span className="mr-1 flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
