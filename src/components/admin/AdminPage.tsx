@@ -1,39 +1,140 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-const TEMPLATE = {
-  id: "example-question",
-  slug: "example-question",
-  title: "Example Question",
-  difficulty: "easy",
-  source: "custom",
-  topics: ["array"],
-  ioMode: "stdio",
-  estimatedMinutes: 15,
+interface Example {
+  input: string;
+  output: string;
+}
+interface TestCase {
+  input: string;
+  expected: string;
+  hidden: boolean;
+}
+interface GlossaryEntry {
+  term: string;
+  plain: string;
+}
+interface QuestionDraft {
+  id: string;
+  slug: string;
+  title: string;
+  difficulty: string;
+  source: string;
+  topics: string[];
+  ioMode: string;
+  estimatedMinutes: number;
+  voiceReady: boolean;
   statement: {
-    markdown: "Explain the problem here.",
-    inputFormat: "First line: integer n.",
-    outputFormat: "Print the answer.",
-    examples: [{ input: "3\n1 2 3\n", output: "6" }],
-  },
-  constraints: ["1 <= n <= 100"],
-  starterCode: { python: "", c: "// your code here", cpp: "// your code here" },
+    markdown: string;
+    inputFormat: string;
+    outputFormat: string;
+    examples: Example[];
+  };
+  constraints: string[];
+  starterCode: { python: string; c: string; cpp: string };
   solution: {
-    approachBullets: ["Explain the approach."],
-    complexity: "O(n)",
-    code: { python: "", c: "// solution", cpp: "// solution" },
-  },
-  tests: [
-    { input: "3\n1 2 3\n", expected: "6", hidden: false },
-    { input: "0\n", expected: "0", hidden: true },
-  ],
-};
+    approachBullets: string[];
+    complexity: string;
+    code: { python: string; c: string; cpp: string };
+  };
+  tests: TestCase[];
+  glossary: GlossaryEntry[];
+  tutorScript: {
+    intro: string;
+    conceptCheck: string[];
+    stallPrompt: string;
+    wrapUp: string[];
+    coldOpen: { greet: string; frame: string; example: string; tests: string; handover: string };
+  };
+}
 
-const EXAMPLE_JSON = JSON.stringify([TEMPLATE], null, 2);
+function template(): QuestionDraft {
+  return {
+    id: "example-question",
+    slug: "example-question",
+    title: "Example Question",
+    difficulty: "easy",
+    source: "custom",
+    topics: ["array"],
+    ioMode: "stdio",
+    estimatedMinutes: 15,
+    voiceReady: false,
+    statement: {
+      markdown: "Explain the problem here.",
+      inputFormat: "First line: integer n.",
+      outputFormat: "Print the answer.",
+      examples: [{ input: "3\n1 2 3\n", output: "6" }],
+    },
+    constraints: ["1 <= n <= 100"],
+    starterCode: { python: "", c: "// your code here", cpp: "// your code here" },
+    solution: {
+      approachBullets: ["Explain the approach."],
+      complexity: "O(n)",
+      code: { python: "", c: "// solution", cpp: "// solution" },
+    },
+    tests: [
+      { input: "3\n1 2 3\n", expected: "6", hidden: false },
+      { input: "0\n", expected: "0", hidden: true },
+    ],
+    glossary: [{ term: "", plain: "" }],
+    tutorScript: {
+      intro: "",
+      conceptCheck: [""],
+      stallPrompt: "",
+      wrapUp: [""],
+      coldOpen: { greet: "", frame: "", example: "", tests: "", handover: "" },
+    },
+  };
+}
 
-function blankTemplateJson(): string {
-  return JSON.stringify(TEMPLATE, null, 2);
+const FIELD_CLASS =
+  "w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
+const LABEL_CLASS = "block text-[11px] font-medium uppercase tracking-wide text-muted-foreground";
+const CARD_CLASS = "rounded-xl border border-border bg-surface p-4";
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <label className={LABEL_CLASS}>{label}</label>
+      <div className="mt-1">{children}</div>
+    </div>
+  );
+}
+
+function StringList({
+  values,
+  onChange,
+  placeholder,
+}: {
+  values: string[];
+  onChange: (next: string[]) => void;
+  placeholder?: string;
+}) {
+  const update = (i: number, v: string) => onChange(values.map((x, idx) => (idx === i ? v : x)));
+  return (
+    <div className="space-y-1.5">
+      {values.map((value, i) => (
+        <div key={i} className="flex items-center gap-1.5">
+          <input value={value} onChange={(e) => update(i, e.target.value)} placeholder={placeholder} className={FIELD_CLASS} />
+          <button
+            type="button"
+            onClick={() => onChange(values.filter((_, idx) => idx !== i))}
+            className="shrink-0 rounded-lg border border-border px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={() => onChange([...values, ""])}
+        className="rounded-lg border border-border px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-surface-2"
+      >
+        + Add
+      </button>
+    </div>
+  );
 }
 
 export function AdminPage() {
@@ -46,47 +147,15 @@ export function AdminPage() {
   });
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
-  const [draft, setDraft] = useState(blankTemplateJson());
+  const [q, setQ] = useState<QuestionDraft>(template);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState("");
-  const [existing, setExisting] = useState<Array<{ id: string; slug: string; title: string; difficulty: string }>>([]);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [previewOn, setPreviewOn] = useState(false);
+  const [existing, setExisting] = useState<Array<{ slug: string; title: string; difficulty: string }>>([]);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const loadList = async () => {
-    try {
-      const res = await fetch("/api/admin/questions");
-      const data = (await res.json()) as { ok?: boolean; questions?: Array<{ id: string; slug: string; title: string; difficulty: string }> };
-      if (data.ok) setExisting(data.questions ?? []);
-    } catch { /* ignore */ }
-  };
-
-  useEffect(() => {
-    if (!authed) return;
-    const timer = window.setTimeout(() => void loadList(), 0);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authed]);
-
-  const loadQuestion = async (slug: string) => {
-    try {
-      const res = await fetch(`/api/admin/questions?slug=${encodeURIComponent(slug)}`);
-      const data = (await res.json()) as { ok?: boolean; question?: unknown };
-      if (data.ok && data.question) setDraft(JSON.stringify(data.question, null, 2));
-    } catch {
-      setResult("Failed to load that question.");
-    }
-  };
-
-  const showPreview = () => {
-    try {
-      JSON.parse(draft);
-      setPreview(draft);
-      setResult("");
-    } catch {
-      setResult("Cannot preview: the JSON is invalid.");
-    }
-  };
+  const set = <K extends keyof QuestionDraft>(key: K, value: QuestionDraft[K]) =>
+    setQ((prev) => ({ ...prev, [key]: value }));
 
   const login = async () => {
     setAuthError("");
@@ -110,21 +179,39 @@ export function AdminPage() {
     }
   };
 
-  const saveDraft = async () => {
+  const loadList = async () => {
+    try {
+      const res = await fetch("/api/admin/questions");
+      const data = (await res.json()) as { ok?: boolean; questions?: Array<{ slug: string; title: string; difficulty: string }> };
+      if (data.ok) setExisting(data.questions ?? []);
+    } catch { /* ignore */ }
+  };
+
+  useEffect(() => {
+    if (!authed) return;
+    const timer = window.setTimeout(() => void loadList(), 0);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authed]);
+
+  const loadQuestion = async (slug: string) => {
+    try {
+      const res = await fetch(`/api/admin/questions?slug=${encodeURIComponent(slug)}`);
+      const data = (await res.json()) as { ok?: boolean; question?: QuestionDraft };
+      if (data.ok && data.question) setQ(data.question);
+    } catch {
+      setResult("Failed to load that question.");
+    }
+  };
+
+  const save = async () => {
     setBusy(true);
     setResult("");
     try {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(draft);
-      } catch {
-        setResult("JSON parse error — check the syntax.");
-        return;
-      }
       const res = await fetch("/api/admin/questions", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(parsed),
+        body: JSON.stringify(q),
       });
       const data = (await res.json()) as { ok?: boolean; written?: string[]; errors?: string[]; error?: string };
       if (data.ok) {
@@ -142,17 +229,12 @@ export function AdminPage() {
     setResult("");
     try {
       const text = await file.text();
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        setResult("File is not valid JSON.");
-        return;
-      }
+      const parsed = JSON.parse(text) as QuestionDraft | QuestionDraft[];
+      const items = Array.isArray(parsed) ? parsed : [parsed];
       const res = await fetch("/api/admin/questions", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(parsed),
+        body: JSON.stringify(items),
       });
       const data = (await res.json()) as { ok?: boolean; written?: string[]; errors?: string[]; error?: string };
       if (data.ok) {
@@ -160,9 +242,12 @@ export function AdminPage() {
           `Imported ${(data.written ?? []).length} question(s): ${(data.written ?? []).join(", ") || "ok"}` +
             ((data.errors ?? []).length ? ` | errors: ${(data.errors ?? []).join("; ")}` : ""),
         );
+        if (items.length > 0) setQ(items[0]!);
       } else {
         setResult(data.error ?? ((data.errors ?? []).join("; ") || "Import failed"));
       }
+    } catch {
+      setResult("File is not valid JSON.");
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -170,7 +255,7 @@ export function AdminPage() {
   };
 
   const downloadExample = () => {
-    const blob = new Blob([EXAMPLE_JSON], { type: "application/json" });
+    const blob = new Blob([JSON.stringify([template()], null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -183,9 +268,7 @@ export function AdminPage() {
     return (
       <main className="mx-auto max-w-md px-6 py-16">
         <h1 className="text-xl font-semibold text-foreground">Admin sign in</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Only admins can manage questions. (Separate from student logins.)
-        </p>
+        <p className="mt-1 text-sm text-muted-foreground">Only admins can manage questions.</p>
         <input
           type="password"
           value={password}
@@ -194,13 +277,10 @@ export function AdminPage() {
             if (e.key === "Enter") void login();
           }}
           placeholder="Admin password"
-          className="mt-4 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60"
+          className={"mt-4 " + FIELD_CLASS}
         />
         {authError && <p className="mt-2 text-xs text-accent">{authError}</p>}
-        <button
-          onClick={() => void login()}
-          className="mt-3 w-full rounded-lg bg-accent px-4 py-2 text-sm font-medium text-primary-foreground"
-        >
+        <button onClick={() => void login()} className="mt-3 w-full rounded-lg bg-accent px-4 py-2 text-sm font-medium text-primary-foreground">
           Sign in
         </button>
       </main>
@@ -208,13 +288,16 @@ export function AdminPage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <div className="flex items-center justify-between">
+    <main className="mx-auto max-w-6xl px-6 py-10">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Admin</p>
           <h1 className="text-xl font-semibold text-foreground">Question manager</h1>
         </div>
         <div className="flex items-center gap-2">
+          <button onClick={downloadExample} className="rounded-lg border border-border px-3 py-1.5 text-xs text-foreground">
+            Download example JSON
+          </button>
           <button
             onClick={() => {
               try {
@@ -226,66 +309,23 @@ export function AdminPage() {
           >
             Sign out
           </button>
-          <button onClick={downloadExample} className="rounded-lg border border-border px-3 py-1.5 text-xs text-foreground">
-            Download example JSON
-          </button>
         </div>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-surface p-4">
-          <h2 className="text-sm font-semibold text-foreground">Question JSON</h2>
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            Required: id, slug, title, difficulty, topics, ioMode, statement (markdown, examples), constraints,
-            starterCode (python/c/cpp), solution (approachBullets, code python/c/cpp), tests (input/expected/hidden).
-            Optional: voiceReady, glossary, tutorScript.coldOpen.
-          </p>
-          <textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            spellCheck={false}
-            className="mt-3 h-96 w-full resize-y rounded-lg border border-border bg-surface-2 p-3 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-          />
-          <div className="mt-3 flex items-center gap-2">
-            <button
-              onClick={() => void saveDraft()}
-              disabled={busy}
-              className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-            >
-              Save question
-            </button>
-            <button
-              onClick={() => setDraft(blankTemplateJson())}
-              className="rounded-lg border border-border px-3 py-2 text-sm text-foreground"
-            >
-              Reset to template
-            </button>
-            <button
-              onClick={showPreview}
-              className="rounded-lg border border-border px-3 py-2 text-sm text-foreground"
-            >
-              Preview
-            </button>
-          </div>
-        </section>
-
-        <section className="space-y-6">
-          <div className="rounded-xl border border-border bg-surface p-4">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
+        {/* Left sidebar: existing + import + actions */}
+        <aside className="space-y-5">
+          <div className={CARD_CLASS}>
             <h2 className="text-sm font-semibold text-foreground">Existing questions</h2>
-            <ul className="mt-2 max-h-64 divide-y divide-border overflow-y-auto">
-              {existing.length === 0 && (
-                <li className="py-2 text-xs text-muted-foreground">None yet — add your first above.</li>
-              )}
-              {existing.map((q) => (
-                <li key={q.slug} className="flex items-center gap-2 py-2">
-                  <span className="min-w-0 flex-1 truncate text-sm text-foreground">{q.title}</span>
+            <ul className="mt-2 max-h-72 divide-y divide-border overflow-y-auto">
+              {existing.length === 0 && <li className="py-2 text-xs text-muted-foreground">None yet.</li>}
+              {existing.map((item) => (
+                <li key={item.slug} className="flex items-center gap-2 py-2">
+                  <span className="min-w-0 flex-1 truncate text-sm text-foreground">{item.title}</span>
                   <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] uppercase text-muted-foreground">
-                    {q.difficulty}
+                    {item.difficulty}
                   </span>
-                  <button
-                    onClick={() => void loadQuestion(q.slug)}
-                    className="rounded-lg border border-border px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-surface-2"
-                  >
+                  <button onClick={() => void loadQuestion(item.slug)} className="rounded-lg border border-border px-2.5 py-1 text-xs text-foreground hover:bg-surface-2">
                     Edit
                   </button>
                 </li>
@@ -293,11 +333,8 @@ export function AdminPage() {
             </ul>
           </div>
 
-          <div className="rounded-xl border border-border bg-surface p-4">
-            <h2 className="text-sm font-semibold text-foreground">Import questions from JSON</h2>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Accepts a single question object or an array. Each is validated and written to content/questions/.
-            </p>
+          <div className={CARD_CLASS}>
+            <h2 className="text-sm font-semibold text-foreground">Import JSON</h2>
             <input
               ref={fileRef}
               type="file"
@@ -306,81 +343,253 @@ export function AdminPage() {
                 const file = e.target.files?.[0];
                 if (file) void importFile(file);
               }}
-              className="mt-3 block w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-1.5 file:text-xs file:text-foreground"
+              className="mt-2 block w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-1.5 file:text-xs file:text-foreground"
             />
           </div>
 
           {result && (
-            <div className="rounded-xl border border-border bg-surface p-4">
+            <div className={CARD_CLASS}>
               <p className="whitespace-pre-wrap text-sm text-foreground">{result}</p>
             </div>
           )}
+        </aside>
 
-          <div className="rounded-xl border border-border bg-surface p-4">
-            <h2 className="text-sm font-semibold text-foreground">Notes</h2>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-              <li>Hidden tests: set “hidden”: true — they are validated but never shown.</li>
-              <li>Starter code can differ for raw vs LeetCode; the judge uses the harness in LeetCode mode.</li>
-              <li>After adding questions, restart the server (or rebuild) so the question list picks them up.</li>
-            </ul>
+        {/* Center: the form editor */}
+        <div className="space-y-5 lg:col-span-2">
+          <div className={CARD_CLASS}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Title">
+                <input value={q.title} onChange={(e) => set("title", e.target.value)} className={FIELD_CLASS} />
+              </Field>
+              <Field label="Difficulty">
+                <select value={q.difficulty} onChange={(e) => set("difficulty", e.target.value)} className={FIELD_CLASS}>
+                  <option value="easy">easy</option>
+                  <option value="medium">medium</option>
+                  <option value="hard">hard</option>
+                </select>
+              </Field>
+              <Field label="ID (auto-slug)">
+                <input value={q.id} onChange={(e) => set("id", e.target.value)} className={FIELD_CLASS} />
+              </Field>
+              <Field label="Slug">
+                <input value={q.slug} onChange={(e) => set("slug", e.target.value)} className={FIELD_CLASS} />
+              </Field>
+              <Field label="Topics (comma separated)">
+                <input
+                  value={q.topics.join(", ")}
+                  onChange={(e) => set("topics", e.target.value.split(",").map((s) => s.trim()).filter(Boolean))}
+                  className={FIELD_CLASS}
+                />
+              </Field>
+              <Field label="I/O mode">
+                <select value={q.ioMode} onChange={(e) => set("ioMode", e.target.value)} className={FIELD_CLASS}>
+                  <option value="stdio">stdio</option>
+                  <option value="function">function (harness)</option>
+                </select>
+              </Field>
+              <Field label="Estimated minutes">
+                <input
+                  type="number"
+                  value={q.estimatedMinutes}
+                  onChange={(e) => set("estimatedMinutes", Number(e.target.value) || 15)}
+                  className={FIELD_CLASS}
+                />
+              </Field>
+              <Field label="Voice-ready (tutor intro)">
+                <label className="flex items-center gap-2 text-sm text-foreground">
+                  <input type="checkbox" checked={q.voiceReady} onChange={(e) => set("voiceReady", e.target.checked)} />
+                  enable guided voice lesson
+                </label>
+              </Field>
+            </div>
           </div>
-        </section>
-      </div>
 
-      {preview &&
-        (() => {
-          let parsed: unknown;
-          try {
-            parsed = JSON.parse(preview);
-          } catch {
-            return null;
-          }
-          return <QuestionPreview question={parsed} />;
-        })()}
+          <div className={CARD_CLASS}>
+            <h2 className="text-sm font-semibold text-foreground">Statement</h2>
+            <div className="mt-3 space-y-3">
+              <Field label="Markdown / description">
+                <textarea value={q.statement.markdown} onChange={(e) => set("statement", { ...q.statement, markdown: e.target.value })} rows={4} className={FIELD_CLASS} />
+              </Field>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Input format">
+                  <textarea value={q.statement.inputFormat} onChange={(e) => set("statement", { ...q.statement, inputFormat: e.target.value })} rows={2} className={FIELD_CLASS} />
+                </Field>
+                <Field label="Output format">
+                  <textarea value={q.statement.outputFormat} onChange={(e) => set("statement", { ...q.statement, outputFormat: e.target.value })} rows={2} className={FIELD_CLASS} />
+                </Field>
+              </div>
+              <Field label="Examples">
+                <div className="space-y-2">
+                  {q.statement.examples.map((ex, i) => (
+                    <div key={i} className="grid grid-cols-1 gap-2 rounded-lg bg-surface-2 p-2 sm:grid-cols-[1fr_1fr_auto]">
+                      <textarea value={ex.input} onChange={(e) => set("statement", { ...q.statement, examples: q.statement.examples.map((x, idx) => (idx === i ? { ...x, input: e.target.value } : x)) })} placeholder="input" rows={2} className={FIELD_CLASS} />
+                      <textarea value={ex.output} onChange={(e) => set("statement", { ...q.statement, examples: q.statement.examples.map((x, idx) => (idx === i ? { ...x, output: e.target.value } : x)) })} placeholder="output" rows={2} className={FIELD_CLASS} />
+                      <button
+                        type="button"
+                        onClick={() => set("statement", { ...q.statement, examples: q.statement.examples.filter((_, idx) => idx !== i) })}
+                        className="rounded-lg border border-border px-2 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => set("statement", { ...q.statement, examples: [...q.statement.examples, { input: "", output: "" }] })}
+                    className="rounded-lg border border-border px-2.5 py-1 text-xs text-foreground hover:bg-surface-2"
+                  >
+                    + Example
+                  </button>
+                </div>
+              </Field>
+            </div>
+          </div>
+
+          <div className={CARD_CLASS}>
+            <h2 className="text-sm font-semibold text-foreground">Constraints</h2>
+            <div className="mt-3">
+              <StringList values={q.constraints} onChange={(next) => set("constraints", next)} placeholder="e.g. 1 <= n <= 100" />
+            </div>
+          </div>
+
+          <div className={CARD_CLASS}>
+            <h2 className="text-sm font-semibold text-foreground">Starter code (raw vs LeetCode can differ)</h2>
+            <div className="mt-3 grid grid-cols-1 gap-3">
+              {(["python", "c", "cpp"] as const).map((lang) => (
+                <Field key={lang} label={lang.toUpperCase()}>
+                  <textarea value={q.starterCode[lang]} onChange={(e) => set("starterCode", { ...q.starterCode, [lang]: e.target.value })} rows={4} className={FIELD_CLASS} />
+                </Field>
+              ))}
+            </div>
+          </div>
+
+          <div className={CARD_CLASS}>
+            <h2 className="text-sm font-semibold text-foreground">Solution</h2>
+            <div className="mt-3 space-y-3">
+              <Field label="Approach bullets">
+                <StringList values={q.solution.approachBullets} onChange={(next) => set("solution", { ...q.solution, approachBullets: next })} placeholder="Explain a step of the approach" />
+              </Field>
+              <Field label="Complexity">
+                <input value={q.solution.complexity} onChange={(e) => set("solution", { ...q.solution, complexity: e.target.value })} placeholder="O(n)" className={FIELD_CLASS} />
+              </Field>
+              {(["python", "c", "cpp"] as const).map((lang) => (
+                <Field key={lang} label={`Solution code — ${lang.toUpperCase()}`}>
+                  <textarea value={q.solution.code[lang]} onChange={(e) => set("solution", { ...q.solution, code: { ...q.solution.code, [lang]: e.target.value } })} rows={4} className={FIELD_CLASS} />
+                </Field>
+              ))}
+            </div>
+          </div>
+
+          <div className={CARD_CLASS}>
+            <h2 className="text-sm font-semibold text-foreground">Test cases</h2>
+            <div className="mt-3 space-y-2">
+              {q.tests.map((test, i) => (
+                <div key={i} className="rounded-lg bg-surface-2 p-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
+                    <textarea value={test.input} onChange={(e) => set("tests", q.tests.map((t, idx) => (idx === i ? { ...t, input: e.target.value } : t)))} placeholder="input" rows={2} className={FIELD_CLASS} />
+                    <textarea value={test.expected} onChange={(e) => set("tests", q.tests.map((t, idx) => (idx === i ? { ...t, expected: e.target.value } : t)))} placeholder="expected" rows={2} className={FIELD_CLASS} />
+                    <label className="flex items-center gap-1.5 text-xs text-foreground">
+                      <input type="checkbox" checked={test.hidden} onChange={(e) => set("tests", q.tests.map((t, idx) => (idx === i ? { ...t, hidden: e.target.checked } : t)))} />
+                      hidden
+                    </label>
+                    <button type="button" onClick={() => set("tests", q.tests.filter((_, idx) => idx !== i))} className="rounded-lg border border-border px-2 text-xs text-muted-foreground hover:text-foreground">
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => set("tests", [...q.tests, { input: "", expected: "", hidden: false }])}
+                className="rounded-lg border border-border px-2.5 py-1 text-xs text-foreground hover:bg-surface-2"
+              >
+                + Test case
+              </button>
+            </div>
+          </div>
+
+          <div className={CARD_CLASS}>
+            <h2 className="text-sm font-semibold text-foreground">Voice lesson (optional)</h2>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Intro">
+                <input value={q.tutorScript.intro} onChange={(e) => set("tutorScript", { ...q.tutorScript, intro: e.target.value })} className={FIELD_CLASS} />
+              </Field>
+              <Field label="Stall prompt">
+                <input value={q.tutorScript.stallPrompt} onChange={(e) => set("tutorScript", { ...q.tutorScript, stallPrompt: e.target.value })} className={FIELD_CLASS} />
+              </Field>
+              <Field label="Concept-check questions">
+                <StringList values={q.tutorScript.conceptCheck} onChange={(next) => set("tutorScript", { ...q.tutorScript, conceptCheck: next })} placeholder="A question to ask while coding" />
+              </Field>
+              <Field label="Wrap-up lines">
+                <StringList values={q.tutorScript.wrapUp} onChange={(next) => set("tutorScript", { ...q.tutorScript, wrapUp: next })} placeholder="Closing line" />
+              </Field>
+            </div>
+            <div className="mt-4 rounded-lg border border-border p-3">
+              <p className="text-xs font-medium text-foreground">Cold open beats</p>
+              <div className="mt-2 grid grid-cols-1 gap-2">
+                {(["greet", "frame", "example", "tests", "handover"] as const).map((beat) => (
+                  <Field key={beat} label={beat}>
+                    <textarea value={q.tutorScript.coldOpen[beat]} onChange={(e) => set("tutorScript", { ...q.tutorScript, coldOpen: { ...q.tutorScript.coldOpen, [beat]: e.target.value } })} rows={2} className={FIELD_CLASS} />
+                  </Field>
+                ))}
+              </div>
+            </div>
+            <div className="mt-4">
+              <p className={LABEL_CLASS}>Glossary</p>
+              <div className="mt-2 space-y-2">
+                {q.glossary.map((entry, i) => (
+                  <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_2fr_auto]">
+                    <input value={entry.term} onChange={(e) => set("glossary", q.glossary.map((g, idx) => (idx === i ? { ...g, term: e.target.value } : g)))} placeholder="term" className={FIELD_CLASS} />
+                    <input value={entry.plain} onChange={(e) => set("glossary", q.glossary.map((g, idx) => (idx === i ? { ...g, plain: e.target.value } : g)))} placeholder="plain meaning" className={FIELD_CLASS} />
+                    <button type="button" onClick={() => set("glossary", q.glossary.filter((_, idx) => idx !== i))} className="rounded-lg border border-border px-2 text-xs text-muted-foreground hover:text-foreground">
+                      ✕
+                    </button>
+                  </div>
+                ))}
+                <button type="button" onClick={() => set("glossary", [...q.glossary, { term: "", plain: "" }])} className="rounded-lg border border-border px-2.5 py-1 text-xs text-foreground hover:bg-surface-2">
+                  + Term
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => void save()} disabled={busy} className="rounded-lg bg-accent px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
+              Save question
+            </button>
+            <button onClick={() => setPreviewOn((v) => !v)} className="rounded-lg border border-border px-5 py-2 text-sm text-foreground">
+              {previewOn ? "Hide preview" : "Preview"}
+            </button>
+            <button onClick={() => setQ(template())} className="rounded-lg border border-border px-5 py-2 text-sm text-foreground">
+              New / template
+            </button>
+          </div>
+
+          {previewOn && <QuestionPreview question={q} />}
+        </div>
+      </div>
     </main>
   );
 }
 
-function QuestionPreview({ question }: { question: unknown }) {
-  const q = question as {
-    title?: string;
-    difficulty?: string;
-    topics?: string[];
-    statement?: { markdown?: string; inputFormat?: string; outputFormat?: string; examples?: Array<{ input: string; output: string }> };
-    constraints?: string[];
-    starterCode?: { c?: string; cpp?: string };
-    tests?: Array<{ input: string; expected: string; hidden?: boolean }>;
-  };
-
+function QuestionPreview({ question }: { question: QuestionDraft }) {
   return (
-    <section className="mt-6 rounded-xl border border-border bg-surface p-5">
+    <section className={CARD_CLASS}>
       <div className="flex items-center gap-2">
-        <h2 className="text-base font-semibold text-foreground">{q.title ?? "Untitled"}</h2>
-        {q.difficulty && (
-          <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] uppercase text-muted-foreground">
-            {q.difficulty}
-          </span>
-        )}
+        <h2 className="text-base font-semibold text-foreground">{question.title || "Untitled"}</h2>
+        <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] uppercase text-muted-foreground">{question.difficulty}</span>
       </div>
-      {q.topics && q.topics.length > 0 && (
-        <p className="mt-1 text-xs text-muted-foreground">topics: {q.topics.join(", ")}</p>
+      {question.topics.length > 0 && <p className="mt-1 text-xs text-muted-foreground">topics: {question.topics.join(", ")}</p>}
+      <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">{question.statement.markdown}</p>
+      {(question.statement.inputFormat || question.statement.outputFormat) && (
+        <div className="mt-3 rounded-lg bg-surface-2 p-3 text-xs text-muted-foreground">
+          <div>{question.statement.inputFormat}</div>
+          {question.statement.outputFormat && <div className="mt-1">{question.statement.outputFormat}</div>}
+        </div>
       )}
-      <div className="mt-3 space-y-4">
-        {q.statement?.markdown && (
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">{q.statement.markdown}</p>
-        )}
-        {(q.statement?.inputFormat || q.statement?.outputFormat) && (
-          <div className="rounded-lg bg-surface-2 p-3 text-xs text-muted-foreground">
-            <div>{q.statement?.inputFormat}</div>
-            {q.statement?.outputFormat && <div className="mt-1">{q.statement.outputFormat}</div>}
-          </div>
-        )}
-        {q.constraints && q.constraints.length > 0 && (
-          <div className="text-xs text-muted-foreground">
-            constraints: {q.constraints.join("; ")}
-          </div>
-        )}
-        {q.statement?.examples?.map((ex, i) => (
+      {question.constraints.length > 0 && <p className="mt-2 text-xs text-muted-foreground">constraints: {question.constraints.join("; ")}</p>}
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {question.statement.examples.map((ex, i) => (
           <div key={i} className="rounded-lg border border-border p-3">
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Example {i + 1}</div>
             <div className="mt-1 font-mono text-xs text-foreground/90">input: {ex.input}</div>
@@ -391,21 +600,17 @@ function QuestionPreview({ question }: { question: unknown }) {
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Starter C++</p>
-          <pre className="mt-1 max-h-40 overflow-auto rounded-lg bg-surface-2 p-2 font-mono text-[11px] text-foreground/85">
-            {q.starterCode?.cpp ?? "(empty)"}
-          </pre>
+          <pre className="mt-1 max-h-40 overflow-auto rounded-lg bg-surface-2 p-2 font-mono text-[11px] text-foreground/85">{question.starterCode.cpp || "(empty)"}</pre>
         </div>
         <div>
           <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Starter C</p>
-          <pre className="mt-1 max-h-40 overflow-auto rounded-lg bg-surface-2 p-2 font-mono text-[11px] text-foreground/85">
-            {q.starterCode?.c ?? "(empty)"}
-          </pre>
+          <pre className="mt-1 max-h-40 overflow-auto rounded-lg bg-surface-2 p-2 font-mono text-[11px] text-foreground/85">{question.starterCode.c || "(empty)"}</pre>
         </div>
       </div>
       <div className="mt-4">
-        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Tests ({q.tests?.length ?? 0})</p>
+        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Tests ({question.tests.length})</p>
         <div className="mt-1 max-h-48 space-y-1 overflow-y-auto">
-          {(q.tests ?? []).map((test, i) => (
+          {question.tests.map((test, i) => (
             <div key={i} className="flex items-center gap-2 rounded-lg bg-surface-2 px-2 py-1 text-xs">
               <span className={"rounded-full px-1.5 text-[10px] font-medium " + (test.hidden ? "bg-accent/15 text-accent" : "bg-success/15 text-success")}>
                 {test.hidden ? "hidden" : "shown"}
@@ -416,9 +621,7 @@ function QuestionPreview({ question }: { question: unknown }) {
           ))}
         </div>
       </div>
-      <p className="mt-4 text-[11px] text-muted-foreground">
-        Preview only — nothing is saved until you press Save question.
-      </p>
+      <p className="mt-4 text-[11px] text-muted-foreground">Preview only — nothing is saved until you press Save question.</p>
     </section>
   );
 }
