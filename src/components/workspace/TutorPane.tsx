@@ -31,6 +31,7 @@ export function TutorPane({ question }: { question: Question }) {
   const [busy, setBusy] = useState(false);
   const [liveText, setLiveText] = useState("");
   const [tokPerSec, setTokPerSec] = useState<number | null>(null);
+  const [modelName, setModelName] = useState<string | null>(null);
   const liveRef = useRef("");
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -78,6 +79,7 @@ export function TutorPane({ question }: { question: Question }) {
           })),
       });
       setEngineReady(true);
+      setModelName(engineRef.current.modelId);
       persistMode("llm");
       setMode("llm");
     } catch (error) {
@@ -234,9 +236,9 @@ export function TutorPane({ question }: { question: Question }) {
             <p className="truncate text-sm font-semibold">Mochi</p>
             <p className="truncate text-[11px] text-muted-foreground">
               {engineReady
-                ? tokPerSec !== null
-                  ? `model ready · ${Math.round(tokPerSec)} tok/s · ${TUTOR_REV}`
-                  : `model ready · ${TUTOR_REV}`
+                ? `model: ${shortModelName(modelName ?? "deepseek-r1-1.5b")} · ${
+                    tokPerSec !== null ? `${Math.round(tokPerSec)} tok/s` : ""
+                  }`.trim()
                 : mode === "llm"
                   ? `loading model… · ${TUTOR_REV}`
                   : `text-only mode · ${TUTOR_REV}`}
@@ -399,6 +401,14 @@ export function TutorPane({ question }: { question: Question }) {
       </div>
     </TooltipProvider>
   );
+}
+
+function shortModelName(id: string): string {
+  return id
+    .replace(/-Instruct-q4f16_1-MLC$/, "")
+    .replace(/-MLC$/, "")
+    .replace(/^DeepSeek-R1-Distill-Qwen-/, "DeepSeek-R1 ")
+    .replace(/^Qwen2\.5-/, "Qwen2.5 ");
 }
 
 function classifyPrompt(text: string): string {

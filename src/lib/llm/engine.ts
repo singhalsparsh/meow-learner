@@ -27,6 +27,8 @@ export interface LLMEngine {
   ): Promise<string>;
   interrupt(): void;
   unload(): Promise<void>;
+  /** The exact model id loaded from the web-llm manifest. */
+  modelId: string;
 }
 
 export class EngineUnavailable extends Error {
@@ -172,6 +174,7 @@ async function createEngine(onProgress?: (p: EngineProgress) => void): Promise<L
   };
 
   return {
+    modelId: String(entry.model_id ?? entry.model),
     async generate(messages, options, onToken) {
       const run = async () => {
         if (onToken) {
