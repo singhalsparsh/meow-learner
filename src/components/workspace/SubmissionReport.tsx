@@ -117,7 +117,7 @@ export function SubmissionReport({ question }: { question: Question }) {
               <div key={outcome.testId} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                 <span className={"rounded-full px-2 py-0.5 text-[11px] font-medium " + badge}>{label}</span>
                 <span className="text-muted-foreground">test {outcome.testId}</span>
-                <span className="ml-auto font-mono text-xs text-muted-foreground">{outcome.timeMs} ms</span>
+                <span className="ml-auto font-mono text-xs text-muted-foreground">{outcome.result.timeMs ?? 0} ms</span>
               </div>
             );
           })}
