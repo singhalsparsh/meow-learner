@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { getQuestionBySlug } from "@/lib/content/load";
+import { getQuestionBySlug, listQuestions } from "@/lib/content/load";
 import { SubmissionReport } from "@/components/workspace/SubmissionReport";
 
 type Params = Promise<{ slug: string }>;
 
 export function generateStaticParams() {
-  return [];
+  return listQuestions().map((question) => ({ slug: question.slug }));
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
