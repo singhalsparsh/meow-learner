@@ -87,7 +87,10 @@ export const useJudgeStore = create<JudgeState>((set, get) => ({
       return;
     }
 
-    const source = prepareSource(lang, snapshot.source);
+    const source = prepareSource(lang, snapshot.source, {
+      mode: snapshot.mode ?? "raw",
+      question,
+    });
 
     const wallStart = Date.now();
     set({
