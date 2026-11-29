@@ -11,7 +11,7 @@ import { assembleContext } from "@/lib/tutor/context";
 import { guardReply, SAFE_CARD } from "@/lib/tutor/leak-guard";
 import { SYSTEM_PROMPT, OUTPUT_LIMITS } from "@/lib/tutor/prompts";
 import { ensureEngine, EngineUnavailable, type LLMChatMessage } from "@/lib/llm/engine";
-import { persistMode, resolveDeviceTier, type TutorMode } from "@/lib/llm/deviceTier";
+import { persistMode, requestPersistentStorage, resolveDeviceTier, type TutorMode } from "@/lib/llm/deviceTier";
 
 const MODEL_INTENTS = new Set(["chit_chat", "user_asks_concept"]);
 
@@ -26,6 +26,26 @@ export function TutorPane({ question }: { question: Question }) {
   const [turns, setTurns] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [engineError, setEngineError] = useState<string | null>(null);
+  const [engineReady, setEngineReady] = useState(false);
+
+  const wake = async () => {
+    setBusy(true);
+    setEngineError(null);
+    try {
+      await requestPersistentStorage();
+      engineRef.current = await ensureEngine();
+      setEngineReady(true);
+      persistMode("llm");
+      setMode("llm");
+    } catch (error) {
+      setEngineError(
+        error instanceof EngineUnavailable ? error.message : String(error),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const fallbackStatic = () => {
     persistMode("static");
@@ -140,6 +160,31 @@ export function TutorPane({ question }: { question: Question }) {
         </header>
 
         <div className="meow-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          {mode === "static" && !engineReady && (
+            <div className="mb-3 rounded-xl border border-border bg-surface p-4" data-tutor-wake-card>
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[13px] font-medium text-foreground">Local AI model not loaded</div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">
+                    Wake Mochi · ~380 MB · once · runs fully on this device
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  data-tutor-wake
+                  disabled={busy}
+                  onClick={() => void wake()}
+                  className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                >
+                  {busy ? "Loading…" : "Wake Mochi"}
+                </button>
+              </div>
+              {engineError && (
+                <p className="mt-2 text-xs text-accent">{engineError}</p>
+              )}
+            </div>
+          )}
+
           {mode === "static" && (
             <div className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
               Mochi is in text-only mode — the hint ladder works fully offline.
