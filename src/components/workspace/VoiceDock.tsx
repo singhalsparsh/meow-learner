@@ -96,6 +96,7 @@ export function VoiceDock({ question }: { question: Question }) {
   const lastUserRef = useRef("");
   const pendingQRef = useRef<string | null>(null);
   const launch = useJudgeStore((s) => s.launch);
+  const snapshot = useJudgeStore((s) => s.snapshot);
   const outcomes = useJudgeStore((s) => s.outcomes);
   const judgeMode = useJudgeStore((s) => s.mode);
   const prevOutcomeLen = useRef(0);
@@ -106,7 +107,46 @@ export function VoiceDock({ question }: { question: Question }) {
 
 
 
+  const aiFix = async () => {
+    const lang = snapshot.lang === "c" ? "c" : "cpp";
+    const src = snapshot.source;
+    if (!src.trim()) {
+      await say("There's nothing in the editor yet — write some code first.");
+      return;
+    }
+    try {
+      const engine = await ensureEngine();
+      const prompt =
+        `You are a coding tutor. The student's ${lang} code is:\n${src.slice(0, 1500)}\n\n` +
+        `Problem: ${question.title}. Return ONLY fixed code in a single fenced block.`;
+      const reply = await engine.generate(
+        [{ role: "user", content: prompt }] as LLMChatMessage[],
+        { maxTokens: 600, temperature: 0.2, topP: 0.9, stop: [] },
+      );
+      const fence = reply.match(/```(?:cpp|c)?\s*([\s\S]*?)```/);
+      const fixed = (fence ? fence[1]! : reply).trim();
+      if (fixed.length > 20) {
+        useJudgeStore.getState().propose({ lang, source: fixed });
+        await say("I've written the corrections to your editor — review and accept them.");
+      } else {
+        await say("I couldn't produce a clean fix — let me run your tests first.");
+      }
+    } catch {
+      await say("The model isn't loaded, but I can still run your tests.");
+    }
+  };
+
   const respond = async (text: string): Promise<void> => {
+    const lower = text.toLowerCase();
+    if (/check|valid|review|is my code/.test(lower)) {
+      await launch("run", question, ANON_USER_ID);
+      await say("I'll validate your code by running your visible tests.");
+      return;
+    }
+    if (/fix it|correct|make it work|edit my code/.test(lower)) {
+      await aiFix();
+      return;
+    }
     if (/^y(es)?$/i.test(text)) {
       const targetLang = "cpp";
       const src = question.solution.code[targetLang] ?? "";
@@ -129,9 +169,16 @@ export function VoiceDock({ question }: { question: Question }) {
         case "why":
           await say("Compare what your program printed with the expected output — the failing visible case tells you which input broke.");
           return;
-        case "code":
-          await say("Say or type 'yes' to confirm and I'll put the reference solution in your editor.");
+        case "code": {
+          const lang = snapshot.lang === "c" ? "c" : "cpp";
+          const leet = snapshot.mode === "leetcode";
+          const src = leet
+            ? (question.solutionLeet?.[lang] ?? question.solution.code[lang] ?? "")
+            : (question.solution.code[lang] ?? "");
+          useJudgeStore.getState().propose({ lang, source: src });
+          await say("Reference solution written to your editor.");
           return;
+        }
         case "run":
           await launch("run", question, ANON_USER_ID);
           await say("Running your visible tests now.");
