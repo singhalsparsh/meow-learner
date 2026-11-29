@@ -6,7 +6,7 @@ import type { Question } from "@/lib/content/schema";
 import { buildColdOpen, type ColdOpenBeat } from "@/lib/tutor/cold-open";
 import { matchVoiceCommand, type VoiceCommand } from "@/lib/tutor/voice-commands";
 import { markDelivered } from "@/lib/tutor/session-resume";
-import { getMode } from "@/lib/mode";
+import { getMode, type AppMode } from "@/lib/mode";
 import { hintCard, nextHintLevel } from "@/lib/tutor/hints";
 import { isFiller, safeSpoken } from "@/lib/tutor/speech";
 import { assembleContext } from "@/lib/tutor/context";
@@ -123,7 +123,17 @@ function buildLesson(question: Question): LessonSegment[] {
 
 export function GuidedTeacherOverlayHost({ question }: { question: Question }) {
   const [open, setOpen] = useState(true);
-  const [mode] = useState(() => getMode());
+  const [mode, setMode] = useState<AppMode>(() => getMode());
+
+  useEffect(() => {
+    const sync = () => setMode(getMode());
+    window.addEventListener("mow-mode-change", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("mow-mode-change", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
 
   if (mode !== "guided" || !question.voiceReady || !open) return null;
 

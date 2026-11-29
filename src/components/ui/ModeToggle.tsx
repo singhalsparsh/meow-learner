@@ -29,6 +29,7 @@ export function ModeToggle() {
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch { /* ignore */ }
+    window.dispatchEvent(new Event("mow-mode-change"));
   };
 
   return (

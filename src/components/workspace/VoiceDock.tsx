@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Mochi } from "@/components/mascot/Mochi";
 import type { Question } from "@/lib/content/schema";
 import { matchVoiceCommand } from "@/lib/tutor/voice-commands";
@@ -95,8 +96,18 @@ export function VoiceDock({ question }: { question: Question }) {
   const [listening, setListening] = useState(false);
   const [muted, setMuted] = useState(false);
   const [hasRec, setHasRec] = useState(false);
-  const [mode] = useState(() => getMode());
+  const [mode, setMode] = useState<AppMode>(() => getMode());
   const micEnabled = mode === "guided";
+
+  useEffect(() => {
+    const sync = () => setMode(getMode());
+    window.addEventListener("mow-mode-change", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("mow-mode-change", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
   const lastUserRef = useRef("");
   const pendingQRef = useRef<string | null>(null);
   const launch = useJudgeStore((s) => s.launch);
@@ -104,6 +115,8 @@ export function VoiceDock({ question }: { question: Question }) {
   const outcomes = useJudgeStore((s) => s.outcomes);
   const judgeMode = useJudgeStore((s) => s.mode);
   const prevOutcomeLen = useRef(0);
+  const autoReportRef = useRef(0);
+  const router = useRouter();
 
   useEffect(() => {
     if (typeof speechSynthesis !== "undefined") speechSynthesis.getVoices();
@@ -246,6 +259,10 @@ export function VoiceDock({ question }: { question: Question }) {
     void say(
       `You scored ${score} out of 100. You passed ${passed} of ${total} tests. Strong points: your accepted cases. Areas to improve: ${weak}. Keep going — review those failing cases.`,
     );
+    if (passed === total && autoReportRef.current !== outcomes.length) {
+      autoReportRef.current = outcomes.length;
+      router.push(`/learn/${question.slug}/report`);
+    }
   }, [outcomes, judgeMode]);
 
 
@@ -320,13 +337,13 @@ export function VoiceDock({ question }: { question: Question }) {
     const questions = question.tutorScript.conceptCheck;
     if (questions.length === 0) return;
     const timer = window.setInterval(() => {
-      if (busy || speaking) return;
+      if (mode !== "guided" || busy || speaking) return;
       pendingQRef.current = questions[index % questions.length]!;
       void say(questions[index % questions.length]!);
       index += 1;
     }, 90_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [mode]);
 
   // Voice input (guided only) — start listening when available.
   useEffect(() => {
