@@ -2,7 +2,7 @@ import type { Question } from "@/lib/content/schema";
 import { compareOutput } from "./comparator";
 import type { Lang, TestOutcome } from "./types";
 import { resolveVerdict } from "./verdict";
-import { runInWorker } from "./worker-runtime";
+import { runInWorker, type RawRun } from "./worker-runtime";
 
 /**
  * Judge orchestration (B2/B4). Runs tests sequentially; stops after the first
@@ -13,6 +13,8 @@ import { runInWorker } from "./worker-runtime";
 export interface RunTestsOptions {
   all?: boolean;
   onProgress?: (outcome: TestOutcome) => void;
+  /** Injectable runner (used by tests; defaults to the real worker runtime). */
+  runner?: (lang: Lang, source: string, stdin: string, timeMs: number) => Promise<RawRun>;
 }
 
 const TOTAL_WALL_TIME_MS = 20_000;
@@ -26,17 +28,17 @@ export async function runTests(
   const outcomes: TestOutcome[] = [];
   const wallStart = Date.now();
   const perTestMs = question.limits?.timeMs ?? 5000;
+  const runner: NonNullable<RunTestsOptions["runner"]> =
+    options.runner ??
+    (async (lang2, source2, stdin, timeMs) =>
+      runInWorker(lang2, { lang: lang2, source: source2, stdin }, timeMs));
 
   for (const test of question.tests) {
     if (Date.now() - wallStart > TOTAL_WALL_TIME_MS) {
       break;
     }
 
-    const raw = await runInWorker(
-      lang,
-      { lang, source, stdin: test.input },
-      perTestMs,
-    );
+    const raw = await runner(lang, source, test.input, perTestMs);
 
     const mismatch = !compareOutput(raw.stdout, test.expected, test.comparator);
     const verdict = resolveVerdict({
