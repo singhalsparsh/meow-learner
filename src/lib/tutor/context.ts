@@ -5,7 +5,7 @@ import type { Question } from "@/lib/content/schema";
  * deterministic and never includes hidden test data (only public problem data).
  */
 
-export const CONTEXT_TOKEN_BUDGET = 900;
+export const CONTEXT_TOKEN_BUDGET = 6400;
 
 export interface TutorContextInput {
   question: Question;
