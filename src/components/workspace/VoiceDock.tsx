@@ -69,6 +69,7 @@ export function VoiceDock({ question }: { question: Question }) {
   const recRef = useRef<RecLike | null>(null);
   const [listening, setListening] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [hasRec, setHasRec] = useState(false);
   const launch = useJudgeStore((s) => s.launch);
   const outcomes = useJudgeStore((s) => s.outcomes);
   const judgeMode = useJudgeStore((s) => s.mode);
@@ -201,6 +202,7 @@ export function VoiceDock({ question }: { question: Question }) {
     };
 
     window.setTimeout(() => {
+      setHasRec(true);
       try {
         rec.start();
         setListening(true);
@@ -294,7 +296,7 @@ export function VoiceDock({ question }: { question: Question }) {
         <button onClick={toggleMute} className="rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground" title={muted ? "Unmute mic" : "Mute mic"}>
           {muted ? "🔇" : "🎙"}
         </button>
-        {!listening && recRef.current && !muted && (
+        {!listening && hasRec && !muted && (
           <button
             onClick={reconnectMic}
             className="rounded-md border border-border px-1.5 text-xs text-foreground"
