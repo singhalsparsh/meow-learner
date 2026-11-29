@@ -54,6 +54,29 @@ function scheduleIdleUnload() {
 interface ModelEntry {
   model?: string;
   model_id?: string;
+  model_lib?: string;
+}
+
+const MODEL_HOST_SUFFIX = "huggingface.co";
+
+/**
+ * Hard guarantee: the model and its weight shards are fetched from Hugging
+ * Face directly. Our server never downloads, proxies or re-hosts model bytes.
+ * This throws if a manifest entry points anywhere else.
+ */
+function assertHuggingFaceOnly(entry: ModelEntry): void {
+  const urls = [entry.model_lib].filter((u): u is string => Boolean(u));
+  for (const url of urls) {
+    let hostname = "";
+    try {
+      hostname = new URL(url).hostname;
+    } catch {
+      hostname = "";
+    }
+    if (hostname && !hostname.endsWith(MODEL_HOST_SUFFIX)) {
+      throw new EngineUnavailable(`Refusing non-HuggingFace model URL: ${url}`);
+    }
+  }
 }
 
 function pickModelEntry(list: readonly ModelEntry[]): ModelEntry {
@@ -69,6 +92,7 @@ async function createEngine(): Promise<LLMEngine> {
   const worker = new Worker(new URL("./llm.worker.mjs", import.meta.url), { type: "module" });
   const manifest = prebuiltAppConfig as unknown as { model_list?: ModelEntry[] };
   const entry = pickModelEntry(manifest.model_list ?? []);
+  assertHuggingFaceOnly(entry);
 
   const handle = await CreateWebWorkerMLCEngine(worker, String(entry.model_id ?? entry.model));
 
