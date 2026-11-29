@@ -38,10 +38,15 @@ export function VoiceDock({ question }: { question: Question }) {
   const [log, setLog] = useState<Array<{ who: "user" | "mochi"; text: string }>>([]);
   const [level, setLevel] = useState(0);
   const launch = useJudgeStore((s) => s.launch);
+  const outcomes = useJudgeStore((s) => s.outcomes);
+  const judgeMode = useJudgeStore((s) => s.mode);
+  const prevOutcomeLen = useRef(0);
 
   useEffect(() => {
     if (typeof speechSynthesis !== "undefined") speechSynthesis.getVoices();
   }, []);
+
+
 
   const respond = async (text: string): Promise<void> => {
     if (/^y(es)?$/i.test(text)) {
@@ -110,6 +115,34 @@ export function VoiceDock({ question }: { question: Question }) {
       setSpeaking(false);
     }
   };
+
+  // After a Submit, give a spoken score with strengths/weaknesses.
+  useEffect(() => {
+    if (outcomes.length <= prevOutcomeLen.current) return;
+    prevOutcomeLen.current = outcomes.length;
+    if (judgeMode !== "submit") return;
+    const total = Math.max(1, outcomes.length);
+    const passed = outcomes.filter((o) => o.passed).length;
+    const score = Math.round((100 * passed) / total);
+    const failed = outcomes.filter((o) => !o.passed);
+    const weak = [...new Set(failed.map((o) => o.result.verdict))].join(", ") || "none";
+    void say(
+      `You scored ${score} out of 100. You passed ${passed} of ${total} tests. Strong points: your accepted cases. Areas to improve: ${weak}. Keep going — review those failing cases.`,
+    );
+  }, [outcomes, judgeMode]);
+
+  // Spontaneous comprehension questions while coding.
+  useEffect(() => {
+    let index = 0;
+    const questions = question.tutorScript.conceptCheck;
+    if (questions.length === 0) return;
+    const timer = window.setInterval(() => {
+      if (busy || speaking) return;
+      void say(questions[index % questions.length]!);
+      index += 1;
+    }, 90_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const submit = async () => {
     const text = input.trim();

@@ -12,7 +12,7 @@ import { assembleContext } from "@/lib/tutor/context";
 import { SYSTEM_PROMPT, OUTPUT_LIMITS } from "@/lib/tutor/prompts";
 import { ensureEngine, EngineUnavailable, type LLMChatMessage } from "@/lib/llm/engine";
 
-type Stage = "preflight" | "setup" | "mic" | "teaching" | "live";
+type Stage = "preflight" | "setup" | "voicetest" | "lang" | "mic" | "teaching" | "approach" | "live";
 type VoiceChoice = "local" | "google" | "text";
 
 interface SpeechRecognitionLike {
@@ -126,6 +126,8 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
   const [stage, setStage] = useState<Stage>("preflight");
   const [voice, setVoice] = useState<VoiceChoice>("local");
   const [segmentIndex, setSegmentIndex] = useState(0);
+  const [approachText, setApproachText] = useState("");
+  const [approachStatus, setApproachStatus] = useState<"idle" | "good" | "rethink">("idle");
   const [liveLog, setLiveLog] = useState<Array<{ who: "user" | "mochi"; text: string }>>([]);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -150,8 +152,29 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
         setSpeaking(false);
       }
     }
-    markDelivered(question.slug);
-    beginLive();
+    setStage("approach");
+    await assistantSpeak("Take a moment and think. Tell me your first step — in your own words.");
+  };
+
+  const verifyApproach = async (text: string) => {
+    const bullets = question.solution.approachBullets.join(" ").toLowerCase();
+    const tokens = text.toLowerCase().split(/\W+/).filter((t) => t.length > 3);
+    const hits = tokens.filter((t) => bullets.includes(t)).length;
+    if (text.trim().length < 12 || hits === 0) {
+      setApproachStatus("rethink");
+      await assistantSpeak(
+        "That's a start, but let's think sharper. What would you check first — pairs, order, or the running total?",
+      );
+      return;
+    }
+    setApproachStatus("good");
+    await assistantSpeak("Good — that matches a real approach. Let's code.");
+    window.setTimeout(() => {
+      markDelivered(question.slug);
+      setApproachText("");
+      setApproachStatus("idle");
+      beginLive();
+    }, 900);
   };
 
   const skipTeaching = () => {
@@ -374,20 +397,86 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
               <>
                 <p className="text-sm text-foreground">How should Mochi teach you?</p>
                 <div className="mx-auto mt-4 w-72 space-y-2 text-left">
-                  <button onClick={() => { setVoice("local"); setStage("mic"); }} className="w-full rounded-xl border border-border bg-surface-2 p-3 text-left hover:bg-surface">
+                  <button onClick={() => { setVoice("local"); setStage("voicetest"); }} className="w-full rounded-xl border border-border bg-surface-2 p-3 text-left hover:bg-surface">
                     <div className="text-sm font-medium text-foreground">Local voice</div>
                     <div className="text-[11px] text-muted-foreground">~0 MB · free, offline</div>
                   </button>
-                  <button onClick={() => { setVoice("google"); setStage("mic"); }} className="w-full rounded-xl border border-border bg-surface-2 p-3 text-left hover:bg-surface">
+                  <button onClick={() => { setVoice("google"); setStage("voicetest"); }} className="w-full rounded-xl border border-border bg-surface-2 p-3 text-left hover:bg-surface">
                     <div className="text-sm font-medium text-foreground">Google voices</div>
                     <div className="text-[11px] text-muted-foreground">~0 MB · needs internet</div>
                   </button>
-                  <button onClick={() => { setVoice("text"); setStage("mic"); }} className="w-full rounded-xl border border-border bg-surface-2 p-3 text-left hover:bg-surface">
+                  <button onClick={() => { setVoice("text"); setStage("voicetest"); }} className="w-full rounded-xl border border-border bg-surface-2 p-3 text-left hover:bg-surface">
                     <div className="text-sm font-medium text-foreground">Text only</div>
                     <div className="text-[11px] text-muted-foreground">listen + reply by typing</div>
                   </button>
                 </div>
               </>
+            )}
+
+            {stage === "voicetest" && (
+              <div>
+                <p className="text-sm text-foreground">Testing my voice — do you hear me clearly?</p>
+                <div className="mt-4 flex justify-center gap-2">
+                  <button onClick={() => void speak("Can you hear me clearly?", voice)} className="rounded-lg border border-border px-4 py-2 text-sm text-foreground">
+                    Play test
+                  </button>
+                  <button onClick={() => setStage("lang")} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-primary-foreground">
+                    I can hear
+                  </button>
+                  <button onClick={() => { setVoice("text"); setStage("lang"); }} className="rounded-lg border border-border px-4 py-2 text-sm text-foreground">
+                    Use text instead
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {stage === "lang" && (
+              <div>
+                <p className="text-sm text-foreground">Language and starter mode</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">headphones recommended · monitored</p>
+                <div className="mx-auto mt-4 grid w-80 grid-cols-2 gap-2">
+                  {([["c", "Raw"], ["c", "LeetCode"], ["cpp", "Raw"], ["cpp", "LeetCode"]] as const).map(([lang, mode]) => (
+                    <button
+                      key={`${lang}-${mode}`}
+                      onClick={() => {
+                        try {
+                          window.localStorage.setItem(`mow.learn.lang.${question.slug}`, lang);
+                          window.localStorage.setItem(`mow.learn.starterMode.${question.slug}`, mode);
+                        } catch { /* ignore */ }
+                        setStage("mic");
+                      }}
+                      className="rounded-xl border border-border bg-surface-2 p-3 text-center text-sm font-medium text-foreground transition-colors hover:bg-surface"
+                    >
+                      {lang === "cpp" ? "C++" : "C"} · {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {stage === "approach" && (
+              <div className="mx-auto w-full max-w-md">
+                <p className="text-sm text-foreground">
+                  {approachStatus === "rethink" ? "Let’s rethink — describe your first step again." : "Tell me your approach."}
+                </p>
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void verifyApproach(approachText);
+                  }}
+                  className="mt-3 flex gap-2"
+                >
+                  <input
+                    value={approachText}
+                    onChange={(e) => setApproachText(e.target.value)}
+                    placeholder="Your first step…"
+                    className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  />
+                  <button type="submit" className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-primary-foreground">
+                    Send
+                  </button>
+                </form>
+              </div>
             )}
 
             {stage === "mic" && (
