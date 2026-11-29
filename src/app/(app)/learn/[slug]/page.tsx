@@ -1,20 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import dynamic from "next/dynamic";
 import { Badge } from "@/components/ui/badge";
 import { getQuestionBySlug, listQuestions } from "@/lib/content/load";
 import type { Question } from "@/lib/content/schema";
 import { StatementPanel } from "@/components/tutor/StatementPanel";
-
-/**
- * Editor is lazy-loaded so CodeMirror + the runtimes never inflate the initial
- * JS of /learn/[slug] (B6.2).
- */
-const JudgePanel = dynamic(() =>
-  import("@/components/tutor/JudgePanel").then((m) => m.JudgePanel),
-  { ssr: false, loading: () => <EditorSkeleton /> },
-);
+import { DynamicJudgePanel } from "@/components/tutor/DynamicJudgePanel";
 
 type Params = Promise<{ slug: string }>;
 
@@ -44,7 +35,7 @@ export default async function ProblemPage({ params }: { params: Params }) {
     <div className="grid gap-8 lg:grid-cols-[38%_62%]">
       {/* Panel first in source order → stacked layout shows editor first below 1024px */}
       <div className="order-first lg:order-none">
-        <JudgePanel question={question} />
+        <DynamicJudgePanel question={question} />
       </div>
 
       <div className="space-y-10">
@@ -89,10 +80,4 @@ function difficultyVariant(
   if (difficulty === "easy") return "secondary";
   if (difficulty === "medium") return "default";
   return "destructive";
-}
-
-function EditorSkeleton() {
-  return (
-    <div className="h-[420px] animate-pulse rounded-xl border border-border bg-surface" />
-  );
 }
