@@ -42,6 +42,29 @@ interface RecLike {
   onend: (() => void) | null;
 }
 
+function MicOnIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+      <line x1="12" y1="19" x2="12" y2="22" />
+    </svg>
+  );
+}
+
+function MicOffIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <line x1="2" y1="2" x2="22" y2="22" />
+      <path d="M12 2a3 3 0 0 0-3 3v5.5" />
+      <path d="M19 10v2a7 7 0 0 1-.46 2.55" />
+      <path d="M12 19a7 7 0 0 1-7-7v-2" />
+      <path d="M8.6 19.6A7 7 0 0 0 19 12" />
+      <line x1="12" y1="19" x2="12" y2="22" />
+    </svg>
+  );
+}
+
 function createRec(onTranscript: (text: string) => void): RecLike | null {
   const w = window as unknown as { SpeechRecognition?: new () => RecLike };
   if (!w.SpeechRecognition) return null;
@@ -70,6 +93,8 @@ export function VoiceDock({ question }: { question: Question }) {
   const [listening, setListening] = useState(false);
   const [muted, setMuted] = useState(false);
   const [hasRec, setHasRec] = useState(false);
+  const lastUserRef = useRef("");
+  const pendingQRef = useRef<string | null>(null);
   const launch = useJudgeStore((s) => s.launch);
   const outcomes = useJudgeStore((s) => s.outcomes);
   const judgeMode = useJudgeStore((s) => s.mode);
@@ -166,16 +191,7 @@ export function VoiceDock({ question }: { question: Question }) {
 
   // Voice input (optional) — start listening when available.
   useEffect(() => {
-    const rec = createRec(async (text) => {
-      setLog((l) => [...l, { who: "user", text }]);
-      if (busy) return;
-      setBusy(true);
-      try {
-        await respond(text);
-      } finally {
-        setBusy(false);
-      }
-    });
+    const rec = createRec((text) => acceptUser(text));
     if (!rec) return;
     recRef.current = rec;
 
@@ -242,6 +258,44 @@ export function VoiceDock({ question }: { question: Question }) {
     }
   };
 
+  const handlePendingAnswer = (q: string, answer: string) => {
+    const lowerQ = q.toLowerCase();
+    const lowerA = answer.toLowerCase();
+    pendingQRef.current = null;
+    if (/empty|nothing|output|result|edge|input/.test(lowerQ)) {
+      if (/blank|nothing|empty|zero|space|no output|no char|character/i.test(lowerA)) {
+        void say("That's right — an empty input means there's nothing to print.");
+      } else {
+        void say("Almost — think again about what an empty input should produce.");
+      }
+      return;
+    }
+    void say("Good thinking — let's keep going.");
+  };
+
+  const acceptUser = (text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    if (lastUserRef.current && lastUserRef.current.toLowerCase() === t.toLowerCase()) {
+      void say("You said that already — I've got it.");
+      return;
+    }
+    lastUserRef.current = t;
+    setLog((l) => [...l, { who: "user", text: t }]);
+    if (pendingQRef.current) {
+      handlePendingAnswer(pendingQRef.current, t);
+      return;
+    }
+    void (async () => {
+      setBusy(true);
+      try {
+        await respond(t);
+      } finally {
+        setBusy(false);
+      }
+    })();
+  };
+
   // Spontaneous comprehension questions while coding.
   useEffect(() => {
     let index = 0;
@@ -249,6 +303,7 @@ export function VoiceDock({ question }: { question: Question }) {
     if (questions.length === 0) return;
     const timer = window.setInterval(() => {
       if (busy || speaking) return;
+      pendingQRef.current = questions[index % questions.length]!;
       void say(questions[index % questions.length]!);
       index += 1;
     }, 90_000);
@@ -259,13 +314,7 @@ export function VoiceDock({ question }: { question: Question }) {
     const text = input.trim();
     if (!text || busy) return;
     setInput("");
-    setBusy(true);
-    setLog((l) => [...l, { who: "user", text }]);
-    try {
-      await respond(text);
-    } finally {
-      setBusy(false);
-    }
+    acceptUser(text);
   };
 
   if (!open) {
@@ -293,8 +342,14 @@ export function VoiceDock({ question }: { question: Question }) {
           </span>
         )}
         <span className={"size-2 rounded-full " + (listening ? "animate-pulse bg-success" : "bg-muted")} title={listening ? "listening" : "mic off"} />
-        <button onClick={toggleMute} className="rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground" title={muted ? "Unmute mic" : "Mute mic"}>
-          {muted ? "🔇" : "🎙"}
+        <button
+          onClick={toggleMute}
+          className="flex size-7 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground"
+          title={muted ? "Unmute mic" : "Mute mic"}
+          aria-label={muted ? "Unmute microphone" : "Mute microphone"}
+          aria-pressed={muted}
+        >
+          {muted ? <MicOffIcon /> : <MicOnIcon />}
         </button>
         {!listening && hasRec && !muted && (
           <button
