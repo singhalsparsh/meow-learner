@@ -13,6 +13,8 @@ import { detectDeviceProfile, persistMode, requestPersistentStorage, resolveDevi
 import { useJudgeStore } from "@/stores/judge";
 import { useSessionStore } from "@/stores/session";
 
+const TUTOR_REV = "r11";
+
 export function TutorPane({ question }: { question: Question }) {
   const [mode, setMode] = useState<TutorMode>(() => resolveDeviceTier().mode);
   const engineRef = useRef<Awaited<ReturnType<typeof ensureEngine>> | null>(null);
@@ -233,11 +235,11 @@ export function TutorPane({ question }: { question: Question }) {
             <p className="truncate text-[11px] text-muted-foreground">
               {engineReady
                 ? tokPerSec !== null
-                  ? `model ready · ${Math.round(tokPerSec)} tok/s`
-                  : "model ready"
+                  ? `model ready · ${Math.round(tokPerSec)} tok/s · ${TUTOR_REV}`
+                  : `model ready · ${TUTOR_REV}`
                 : mode === "llm"
-                  ? "loading model…"
-                  : "text-only mode"}
+                  ? `loading model… · ${TUTOR_REV}`
+                  : `text-only mode · ${TUTOR_REV}`}
             </p>
           </div>
           <span className="ml-auto flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[11px] text-muted-foreground">
