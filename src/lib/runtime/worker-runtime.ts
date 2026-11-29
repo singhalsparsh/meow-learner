@@ -25,7 +25,7 @@ export interface PreparedRun {
 const IDLE_DISPOSE_MS = 10 * 60 * 1000;
 const WARM_TIMEOUT_MS = 20_000;
 const WARM_COLD_TIMEOUT_MS = 120_000;
-const COMPILE_COLD_TIMEOUT_MS = 30_000;
+const COMPILE_COLD_TIMEOUT_MS = 60_000;
 const COMPILE_WARM_TIMEOUT_MS = 10_000;
 
 export interface WarmProgress {

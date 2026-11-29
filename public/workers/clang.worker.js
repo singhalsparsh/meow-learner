@@ -10,7 +10,10 @@
 importScripts("/workers/clang-toolchain.global.js");
 
 const TOOLCHAIN_VERSION = "0.3.0";
-const TOOLCHAIN_BASE = "/wasm/clang-v0.3.0/";
+// Phase 3 Task 0: the toolchain ships from upstream (jsDelivr npm CDN, exact
+// pinned version) — our origin serves zero compiler bytes. On-device caching
+// under our Cache-API key will be wired via src/lib/assets/registry.ts.
+const TOOLCHAIN_BASE = "https://cdn.jsdelivr.net/npm/@live-codes/clang-wasm@0.3.0/assets/";
 const STDERR_CAP = 32 * 1024;
 const STDOUT_CAP = 64 * 1024;
 const STDERR_MARKER = "\n… [stderr truncated at 32 KB]";

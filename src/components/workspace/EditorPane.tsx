@@ -167,21 +167,31 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
     <div className="flex h-full min-h-0 flex-col">
       {/* Editor toolbar */}
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
-        <select
-          value={lang}
-          onChange={(event) => {
-            flushSave();
-            setLang(event.target.value as "c" | "cpp");
-          }}
+        <div
+          role="group"
           aria-label="Language"
-          className="h-7 cursor-pointer rounded-md border border-border bg-surface-2 px-2 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-surface-2 p-0.5"
         >
           {LANGS.map((entry) => (
-            <option key={entry.id} value={entry.id}>
+            <button
+              key={entry.id}
+              type="button"
+              aria-pressed={lang === entry.id}
+              onClick={() => {
+                flushSave();
+                setLang(entry.id);
+              }}
+              className={
+                "rounded-md px-2.5 py-1 text-xs transition-colors " +
+                (lang === entry.id
+                  ? "bg-accent/15 text-foreground"
+                  : "text-muted-foreground hover:text-foreground")
+              }
+            >
               {entry.label}
-            </option>
+            </button>
           ))}
-        </select>
+        </div>
         <span className="font-mono text-xs text-muted-foreground" title={`${starterMode === "raw" ? "Raw (from scratch)" : "LeetCode-style"} draft`}>
           {starterMode === "raw" ? `scratch.${activeLang.ext}` : activeLang.filename}
         </span>

@@ -14,12 +14,22 @@ import path from "node:path";
 const ALLOWED_DIRS = [
   path.join("src", "components", "editor"),
   path.join("src", "lib", "runtime"),
+  path.join("src", "lib", "assets"),
+  path.join("src", "lib", "llm"),
   path.join("src", "types"), // ambient declaration for the clang-wasm module
 ];
 
 const ALLOWED_TOKENS = ["codemirror", "pyodide", "clang"];
 
-const FORBIDDEN_EVERYWHERE = ["monaco", "web-llm", "speechSynthesis", "SpeechRecognition"];
+const FORBIDDEN_EVERYWHERE = [
+  "monaco",
+  "web-llm",
+  "speechSynthesis",
+  "SpeechRecognition",
+  "openai",
+  "anthropic",
+  "@ai-sdk",
+];
 
 const SRC = path.join(process.cwd(), "src");
 

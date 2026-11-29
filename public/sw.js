@@ -16,11 +16,7 @@ self.addEventListener("activate", (event) => {
 });
 
 function isCacheablePath(pathname) {
-  return (
-    pathname.startsWith("/clang/") ||
-    pathname.startsWith("/wasm/") ||
-    pathname.startsWith("/_next/")
-  );
+  return pathname.startsWith("/_next/") || pathname.startsWith("/workers/");
 }
 
 self.addEventListener("fetch", (event) => {
