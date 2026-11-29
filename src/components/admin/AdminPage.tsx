@@ -93,7 +93,7 @@ export function AdminPage() {
       if (data.ok) {
         setResult(`Saved: ${(data.written ?? []).join(", ") || "ok"}`);
       } else {
-        setResult(data.error ?? (data.errors ?? []).join("; ") ?? "Failed");
+        setResult(data.error ?? ((data.errors ?? []).join("; ") || "Failed"));
       }
     } finally {
       setBusy(false);
@@ -124,7 +124,7 @@ export function AdminPage() {
             ((data.errors ?? []).length ? ` | errors: ${data.errors.join("; ")}` : ""),
         );
       } else {
-        setResult(data.error ?? (data.errors ?? []).join("; ") ?? "Import failed");
+        setResult(data.error ?? ((data.errors ?? []).join("; ") || "Import failed"));
       }
     } finally {
       setBusy(false);
