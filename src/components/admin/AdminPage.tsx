@@ -91,7 +91,7 @@ function template(): QuestionDraft {
 const FIELD_CLASS =
   "w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
 const LABEL_CLASS = "block text-[11px] font-medium uppercase tracking-wide text-muted-foreground";
-const CARD_CLASS = "rounded-xl border border-border bg-surface p-4";
+const CARD_CLASS = "liquid-glass rounded-xl p-4";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (

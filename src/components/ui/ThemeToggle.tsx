@@ -31,7 +31,7 @@ export function ThemeToggle() {
   return (
     <button
       onClick={toggle}
-      className="fixed right-4 top-4 z-[60] flex size-9 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-lg transition-colors hover:bg-surface-2"
+      className="liquid-glass fixed right-4 top-4 z-[60] flex size-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-surface-2/70"
       aria-label={light ? "Switch to dark mode" : "Switch to light mode"}
       title={light ? "Dark mode" : "Light mode"}
     >

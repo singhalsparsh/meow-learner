@@ -390,7 +390,7 @@ export function VoiceDock({ question }: { question: Question }) {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex w-80 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
+    <div className="liquid-glass fixed bottom-4 right-4 z-40 flex w-80 flex-col overflow-hidden rounded-2xl shadow-2xl">
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <Mochi variant="curl" size={24} className="text-accent" />
         <span className="text-sm font-medium text-foreground">Mochi</span>
