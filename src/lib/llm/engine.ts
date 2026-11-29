@@ -96,21 +96,20 @@ function assertUpstreamOnly(entry: ModelEntry): void {
   }
 }
 
-const DEEPSEEK_1_5B: ModelEntry = {
-  model: "https://huggingface.co/mlc-ai/DeepSeek-R1-Distill-Qwen-1.5B-q4f16_1-MLC",
-  model_id: "DeepSeek-R1-Distill-Qwen-1.5B-q4f16_1-MLC",
+const QWEN3_5_2B: ModelEntry = {
+  model: "https://huggingface.co/mlc-ai/Qwen3.5-2B-q4f16_1-MLC",
+  model_id: "Qwen3.5-2B-q4f16_1-MLC",
   model_lib:
-    "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/DeepSeek-R1-Distill-Qwen-1.5B-q4f16_1_cs1k-webgpu.wasm",
+    "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen3.5-2B-q4f16_1_cs1k-webgpu.wasm",
 };
 
 function pickModelEntry(list: readonly ModelEntry[]): ModelEntry {
-  // Hard pin: DeepSeek-R1-Distill-Qwen-1.5B (q4f16_1) only. If the manifest
-  // does not ship it, use our explicitly pinned upstream record — never a
-  // smaller fallback.
+  // Hard pin: Qwen3.5-2B (q4f16_1) — distilled/quantized coding model with
+  // published MLC WebGPU artifacts. Single pinned model, no fallback.
   const found = list.find((m) =>
-    String(m.model ?? "").includes("DeepSeek-R1-Distill-Qwen-1.5B-q4f16_1-MLC"),
+    String(m.model ?? "").includes("Qwen3.5-2B-q4f16_1-MLC"),
   );
-  return found ?? DEEPSEEK_1_5B;
+  return found ?? QWEN3_5_2B;
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => never): Promise<T> {
@@ -150,8 +149,7 @@ async function createEngine(onProgress?: (p: EngineProgress) => void): Promise<L
       const head = await fetch(entry.model_lib, { method: "HEAD" });
       if (!head.ok) {
         throw new EngineUnavailable(
-          `DeepSeek-R1-1.5B webgpu library is not published by MLC for this web-llm build (HTTP ${head.status}). ` +
-            `No fallback is used; the model can't load until this artifact exists upstream.`,
+          `Qwen3.5-2B webgpu library is not reachable at the pinned upstream URL (HTTP ${head.status}).`,
         );
       }
     } catch (error) {
