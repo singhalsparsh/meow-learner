@@ -21,3 +21,7 @@ spike/
 *.log
 coverage/
 *.tsbuildinfo
+
+# vendored runtime assets (rebuilt by scripts/copy-runtime-assets.ts)
+public/clang/
+public/pyodide/
