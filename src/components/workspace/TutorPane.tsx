@@ -12,7 +12,13 @@ import { SYSTEM_PROMPT, OUTPUT_LIMITS } from "@/lib/tutor/prompts";
 import { ensureEngine, EngineUnavailable, type EngineProgress, type LLMChatMessage } from "@/lib/llm/engine";
 import { detectDeviceProfile, persistMode, requestPersistentStorage, resolveDeviceTier, type TutorMode } from "@/lib/llm/deviceTier";
 
-const MODEL_INTENTS = new Set(["chit_chat", "user_asks_concept"]);
+const MODEL_INTENTS = new Set([
+  "chit_chat",
+  "user_asks_concept",
+  "user_asks_why",
+  "verdict_arrived",
+  "user_is_stuck",
+]);
 
 export function TutorPane({ question }: { question: Question }) {
   const [mode, setMode] = useState<TutorMode>(() => resolveDeviceTier().mode);
@@ -172,7 +178,7 @@ export function TutorPane({ question }: { question: Question }) {
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">Mochi</p>
             <p className="truncate text-[11px] text-muted-foreground">
-              {mode === "llm" ? "model-powered" : "text-only mode"}
+              {engineReady ? "model ready" : mode === "llm" ? "loading model…" : "text-only mode"}
             </p>
           </div>
           <span className="ml-auto flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[11px] text-muted-foreground">
@@ -182,7 +188,7 @@ export function TutorPane({ question }: { question: Question }) {
         </header>
 
         <div className="meow-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4">
-          {mode === "static" && !engineReady && (
+          {!engineReady && (
             <div className="mb-3 rounded-xl border border-border bg-surface p-4" data-tutor-wake-card>
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -276,13 +282,13 @@ export function TutorPane({ question }: { question: Question }) {
         </div>
 
         <div className="shrink-0 border-t border-border px-3 py-3">
-          {mode === "llm" && !gpuAvailable && (
+          {mode === "llm" && engineReady && !gpuAvailable && (
             <div className="mb-2 rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
               WebGPU not detected — running on CPU (slow). Enable WebGPU in your browser for fast replies.
             </div>
           )}
 
-          {mode === "llm" && (
+          {mode === "llm" && engineReady && (
             <div className="mb-3 flex items-center gap-2">
               <input
                 type="text"
