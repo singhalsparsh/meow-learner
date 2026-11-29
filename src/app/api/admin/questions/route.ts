@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { writeFile, mkdir, readdir, readFile } from "node:fs/promises";
+import { writeFile, mkdir, readdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { QuestionSchema } from "@/lib/content/schema";
 
@@ -29,6 +29,18 @@ export async function GET(request: Request) {
     await mkdir(QUESTIONS_DIR, { recursive: true });
     const url = new URL(request.url);
     const slug = url.searchParams.get("slug");
+    if (url.searchParams.get("export") === "1") {
+      const files = (await readdir(QUESTIONS_DIR)).filter((f) => f.endsWith(".json"));
+      const all: unknown[] = [];
+      for (const file of files) {
+        try {
+          all.push(JSON.parse(await readFile(path.join(QUESTIONS_DIR, file), "utf8")));
+        } catch {
+          // skip malformed
+        }
+      }
+      return NextResponse.json({ ok: true, questions: all });
+    }
     if (slug) {
       const filePath = path.join(QUESTIONS_DIR, `${sanitizeSlug(slug)}.json`);
       const raw = JSON.parse(await readFile(filePath, "utf8"));
@@ -52,6 +64,31 @@ export async function GET(request: Request) {
     }
     questions.sort((a, b) => String(a.title).localeCompare(String(b.title)));
     return NextResponse.json({ ok: true, questions });
+  } catch (error) {
+    return NextResponse.json(
+      { ok: false, error: error instanceof Error ? error.message : String(error) },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    await mkdir(QUESTIONS_DIR, { recursive: true });
+    const body = (await request.json()) as { slugs?: string[] };
+    const slugs = (body.slugs ?? []).map(sanitizeSlug).filter(Boolean);
+    const deleted: string[] = [];
+    const missing: string[] = [];
+    for (const slug of slugs) {
+      const filePath = path.join(QUESTIONS_DIR, `${slug}.json`);
+      try {
+        await unlink(filePath);
+        deleted.push(slug);
+      } catch {
+        missing.push(slug);
+      }
+    }
+    return NextResponse.json({ ok: true, deleted, missing });
   } catch (error) {
     return NextResponse.json(
       { ok: false, error: error instanceof Error ? error.message : String(error) },

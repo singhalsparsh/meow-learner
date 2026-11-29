@@ -152,6 +152,7 @@ export function AdminPage() {
   const [result, setResult] = useState("");
   const [previewOn, setPreviewOn] = useState(false);
   const [existing, setExisting] = useState<Array<{ slug: string; title: string; difficulty: string }>>([]);
+  const [selected, setSelected] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const set = <K extends keyof QuestionDraft>(key: K, value: QuestionDraft[K]) =>
@@ -254,6 +255,45 @@ export function AdminPage() {
     }
   };
 
+  const exportAll = async () => {
+    try {
+      const res = await fetch("/api/admin/questions?export=1");
+      const data = (await res.json()) as { ok?: boolean; questions?: unknown[] };
+      if (!data.ok) return;
+      const blob = new Blob([JSON.stringify(data.questions ?? [], null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "questions-export.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch { /* ignore */ }
+  };
+
+  const deleteSelected = async () => {
+    if (selected.length === 0) return;
+    setBusy(true);
+    setResult("");
+    try {
+      const res = await fetch("/api/admin/questions", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slugs: selected }),
+      });
+      const data = (await res.json()) as { ok?: boolean; deleted?: string[]; missing?: string[]; error?: string };
+      if (data.ok) {
+        const deleted = data.deleted ?? [];
+        setResult(`Deleted ${deleted.length}: ${deleted.join(", ") || "none"}`);
+        setSelected([]);
+        await loadList();
+      } else {
+        setResult(data.error ?? "Delete failed");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const downloadExample = () => {
     const blob = new Blob([JSON.stringify([template()], null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -288,7 +328,7 @@ export function AdminPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10">
+    <main className="mx-auto min-h-screen max-w-6xl overflow-y-auto px-6 py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Admin</p>
@@ -316,11 +356,35 @@ export function AdminPage() {
         {/* Left sidebar: existing + import + actions */}
         <aside className="space-y-5">
           <div className={CARD_CLASS}>
-            <h2 className="text-sm font-semibold text-foreground">Existing questions</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-foreground">Existing questions</h2>
+              <div className="ml-auto flex items-center gap-1.5">
+                <button onClick={() => void exportAll()} className="rounded-lg border border-border px-2.5 py-1 text-xs text-foreground hover:bg-surface-2">
+                  Export
+                </button>
+                <button
+                  onClick={() => void deleteSelected()}
+                  disabled={selected.length === 0 || busy}
+                  className="rounded-lg border border-accent/50 px-2.5 py-1 text-xs text-accent hover:bg-accent/10 disabled:opacity-40"
+                >
+                  Delete ({selected.length})
+                </button>
+              </div>
+            </div>
             <ul className="mt-2 max-h-72 divide-y divide-border overflow-y-auto">
               {existing.length === 0 && <li className="py-2 text-xs text-muted-foreground">None yet.</li>}
               {existing.map((item) => (
                 <li key={item.slug} className="flex items-center gap-2 py-2">
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(item.slug)}
+                    onChange={(e) =>
+                      setSelected((prev) =>
+                        e.target.checked ? [...prev, item.slug] : prev.filter((s) => s !== item.slug),
+                      )
+                    }
+                    aria-label={`Select ${item.title}`}
+                  />
                   <span className="min-w-0 flex-1 truncate text-sm text-foreground">{item.title}</span>
                   <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] uppercase text-muted-foreground">
                     {item.difficulty}
