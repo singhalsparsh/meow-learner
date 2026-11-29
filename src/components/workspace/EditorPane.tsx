@@ -75,6 +75,23 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
     resetJudge();
   }, [question.slug, resetJudge]);
 
+  // Mochi's proposed solution lands directly in the editor (current language).
+  useEffect(() => {
+    if (!proposal) return;
+    const timer = window.setTimeout(() => {
+      setLang(proposal.lang);
+      setSource(proposal.source);
+      setSaveState("saving");
+      resolveProposal(true);
+      toast("Solution loaded into the editor", {
+        description: `${proposal.lang === "cpp" ? "C++" : "C"} · ${
+          starterMode === "leetcode" ? "LeetCode" : "Raw"
+        }`,
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [proposal, resolveProposal, starterMode]);
+
   useEffect(() => {
     window.localStorage.setItem(FONT_SIZE_KEY, String(fontSize));
   }, [fontSize]);
@@ -151,14 +168,6 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
     setSource(starterFor(starterMode, question.starterCode[lang]));
     setSaveState("saving");
   }, [lang, starterMode, question.starterCode, flushSave]);
-
-  const acceptProposal = useCallback(() => {
-    if (!proposal) return;
-    setLang(proposal.lang);
-    setSource(proposal.source);
-    setSaveState("saving");
-    resolveProposal(true);
-  }, [proposal, resolveProposal]);
 
   const copySource = useCallback(async () => {
     try {
@@ -280,30 +289,6 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
           </button>
         </div>
       </div>
-
-      {proposal && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-border bg-surface-2 px-3 py-2">
-          <span className="text-xs text-muted-foreground">
-            Mochi proposes a solution ({proposal.lang === "cpp" ? "C++" : "C"})
-          </span>
-          <button
-            type="button"
-            onClick={acceptProposal}
-            data-proposal-accept
-            className="ml-auto rounded-lg bg-accent px-3 py-1 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
-          >
-            Accept
-          </button>
-          <button
-            type="button"
-            onClick={() => resolveProposal(false)}
-            data-proposal-deny
-            className="rounded-lg border border-border px-3 py-1 text-xs text-foreground transition-colors hover:bg-surface"
-          >
-            Deny
-          </button>
-        </div>
-      )}
 
       {/* Editor fills the remaining space */}
       <div className="min-h-0 flex-1 overflow-auto">

@@ -101,7 +101,8 @@ export function TutorPane({ question }: { question: Question }) {
       if (!revealed) {
         setRevealed(true);
         setConfirming(false);
-        propose({ lang: "cpp", source: question.solution.code.cpp });
+        const targetLang = snapshot.lang === "c" ? "c" : "cpp";
+        propose({ lang: targetLang, source: question.solution.code[targetLang] ?? "" });
       }
       pushAssistant("Reference implementation sent to your editor — Accept or Deny it there.");
       return;
@@ -447,12 +448,8 @@ function cleanReply(reply: string): string {
   return "I’m here — what specifically are you stuck on?";
 }
 
-const SOLUTION_MAX_LINES = 14;
-
 function RevealedSolution({ code }: { code: string }) {
   const lines = code.replace(/\n$/, "").split("\n");
-  const truncated = lines.length > SOLUTION_MAX_LINES;
-  const visible = truncated ? lines.slice(0, SOLUTION_MAX_LINES) : lines;
 
   return (
     <div data-tutor-card data-tutor-solution className="mt-3 overflow-hidden rounded-xl border border-border bg-surface">
@@ -460,11 +457,11 @@ function RevealedSolution({ code }: { code: string }) {
         <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
           solution
         </span>
-        <span className="text-[11px] text-muted-foreground">C++ · reference implementation</span>
+        <span className="text-[11px] text-muted-foreground">reference implementation · full</span>
       </div>
-      <div className="max-h-80 overflow-auto">
+      <div className="max-h-96 overflow-auto">
         <pre className="p-3 font-mono text-xs leading-relaxed text-foreground/90">
-          {visible.map((line, i) => (
+          {lines.map((line, i) => (
             <div key={i} className="flex">
               <span className="w-6 shrink-0 select-none text-right text-muted/60">{i + 1}</span>
               <span className="whitespace-pre pl-3">{line || " "}</span>
@@ -472,11 +469,6 @@ function RevealedSolution({ code }: { code: string }) {
           ))}
         </pre>
       </div>
-      {truncated && (
-        <div className="border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground">
-          … solution truncated — switch to the editor to keep working on it.
-        </div>
-      )}
     </div>
   );
 }
