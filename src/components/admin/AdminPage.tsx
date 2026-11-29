@@ -359,7 +359,7 @@ export function AdminPage() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-semibold text-foreground">Existing questions</h2>
               <div className="ml-auto flex items-center gap-1.5">
-                <button onClick={() => void exportAll()} className="rounded-lg border border-border px-2.5 py-1 text-xs text-foreground hover:bg-surface-2">
+                <button onClick={() => void exportAll()} className="btn-glass rounded-lg border border-border px-2.5 py-1 text-xs text-foreground hover:bg-surface-2">
                   Export
                 </button>
                 <button
@@ -618,13 +618,13 @@ export function AdminPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={() => void save()} disabled={busy} className="rounded-lg bg-accent px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
+            <button onClick={() => void save()} disabled={busy} className="btn-glass rounded-lg bg-accent px-5 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
               Save question
             </button>
-            <button onClick={() => setPreviewOn((v) => !v)} className="rounded-lg border border-border px-5 py-2 text-sm text-foreground">
+            <button onClick={() => setPreviewOn((v) => !v)} className="btn-glass rounded-lg border border-border px-5 py-2 text-sm text-foreground">
               {previewOn ? "Hide preview" : "Preview"}
             </button>
-            <button onClick={() => setQ(template())} className="rounded-lg border border-border px-5 py-2 text-sm text-foreground">
+            <button onClick={() => setQ(template())} className="btn-glass rounded-lg border border-border px-5 py-2 text-sm text-foreground">
               New / template
             </button>
           </div>

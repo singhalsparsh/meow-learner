@@ -192,7 +192,7 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Editor toolbar */}
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
+      <div className="liquid-glass flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
         {guidedLocked ? (
           <span className="rounded-md bg-surface-2 px-2.5 py-1 text-xs font-medium text-foreground">
             {activeLang.label}

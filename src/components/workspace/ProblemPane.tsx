@@ -74,7 +74,7 @@ export function ProblemPane({ question }: ProblemPaneProps) {
     <div className="meow-scroll h-full overflow-y-auto">
       <div className="flex h-full min-h-0 flex-col gap-4 p-4">
         {/* Description card */}
-        <section className="rounded-2xl border border-border bg-surface">
+        <section className="liquid-glass rounded-2xl">
           <header className="flex items-center gap-2 border-b border-border px-4 py-2.5">
             <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               Description
@@ -171,7 +171,7 @@ export function ProblemPane({ question }: ProblemPaneProps) {
         </section>
 
         {/* Tests card */}
-        <section data-tests-card className="rounded-2xl border border-border bg-surface">
+        <section data-tests-card className="liquid-glass rounded-2xl">
           <TestTabs
             active={testTab}
             onChange={setTestTab}

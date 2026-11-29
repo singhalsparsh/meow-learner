@@ -197,3 +197,20 @@
   border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
   box-shadow: 0 10px 36px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
+
+.liquid-glass {
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, 0.10), transparent 42%),
+    color-mix(in srgb, var(--surface) 38%, transparent);
+  -webkit-backdrop-filter: blur(26px) saturate(1.45);
+  backdrop-filter: blur(26px) saturate(1.45);
+  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  box-shadow: 0 12px 42px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.btn-glass {
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}

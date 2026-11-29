@@ -272,7 +272,7 @@ export function TutorPane({ question }: { question: Question }) {
   return (
     <TooltipProvider>
       <div data-tutor className="flex h-full min-h-0 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface px-4">
+        <header className="liquid-glass flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
           <Mochi variant="curl" size={28} className="shrink-0 text-accent" />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">Mochi</p>
