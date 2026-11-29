@@ -126,15 +126,17 @@ export function TutorPane({ question }: { question: Question }) {
       if (elapsed > 0.05) {
         setTokPerSec(tokenCount / elapsed);
       }
-      // Guard against the small model echoing the student verbatim.
-      if (text.trim().length > 3 && replyTrimmed.toLowerCase() === text.trim().toLowerCase()) {
+      // Guard against the small model echoing the student verbatim or the
+      // persona intro boilerplate.
+      const cleaned = cleanReply(replyTrimmed);
+      if (text.trim().length > 3 && cleaned.toLowerCase() === text.trim().toLowerCase()) {
         pushAssistant("I’m here — tell me what exactly you’re stuck on.");
         setLiveText("");
         liveRef.current = "";
         return;
       }
-      const guarded = guardReply(reply, [], revealed);
-      pushAssistant(guarded.blocked ? (guarded.safeCard ?? SAFE_CARD) : replyTrimmed);
+      const guarded = guardReply(cleaned, [], revealed);
+      pushAssistant(guarded.blocked ? (guarded.safeCard ?? SAFE_CARD) : cleaned);
       setLiveText("");
       liveRef.current = "";
     } catch (error) {
@@ -362,6 +364,19 @@ export function TutorPane({ question }: { question: Question }) {
       </div>
     </TooltipProvider>
   );
+}
+
+function cleanReply(reply: string): string {
+  const lines = reply.split("\n").filter(Boolean);
+  const kept = lines.filter((line, i) => {
+    if (i > 2) return true;
+    const l = line.toLowerCase();
+    if (l.includes("mochi") && (l.includes("tutor") || l.includes("here to help"))) return false;
+    return true;
+  });
+  const out = kept.join(" ").replace(/\s+/g, " ").trim();
+  if (out) return out;
+  return "I’m here — what specifically are you stuck on?";
 }
 
 const SOLUTION_MAX_LINES = 14;
