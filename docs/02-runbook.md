@@ -93,8 +93,8 @@ CLERK_WEBHOOK_SECRET=whsec_...
 DATABASE_URL=postgres://avnadmin:...@...:2xxxx/defaultdb?sslmode=require
 NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
 NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
-NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL=/learn
-NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/learn
+NEXT_PUBLIC_CLERK_SIGN_IN_FORCE_REDIRECT_URL=/learn
+NEXT_PUBLIC_CLERK_SIGN_UP_FORCE_REDIRECT_URL=/learn
 "@ | Out-File -Encoding ascii .env.local
 ```
 

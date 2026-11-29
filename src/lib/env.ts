@@ -19,8 +19,8 @@ const EnvSchema = z.object({
     }),
   NEXT_PUBLIC_CLERK_SIGN_IN_URL: z.string().startsWith("/"),
   NEXT_PUBLIC_CLERK_SIGN_UP_URL: z.string().startsWith("/"),
-  NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL: z.string().startsWith("/"),
-  NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL: z.string().startsWith("/"),
+  NEXT_PUBLIC_CLERK_SIGN_IN_FORCE_REDIRECT_URL: z.string().startsWith("/"),
+  NEXT_PUBLIC_CLERK_SIGN_UP_FORCE_REDIRECT_URL: z.string().startsWith("/"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
