@@ -8,12 +8,15 @@ export function ThemeToggle() {
   const [light, setLight] = useState(false);
 
   useEffect(() => {
-    let stored = false;
-    try {
-      stored = window.localStorage.getItem(STORAGE_KEY) === "light";
-    } catch { /* ignore */ }
-    setLight(stored);
-    window.document.documentElement.classList.toggle("light", stored);
+    const timer = window.setTimeout(() => {
+      let stored = false;
+      try {
+        stored = window.localStorage.getItem(STORAGE_KEY) === "light";
+      } catch { /* ignore */ }
+      setLight(stored);
+      window.document.documentElement.classList.toggle("light", stored);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const toggle = () => {
