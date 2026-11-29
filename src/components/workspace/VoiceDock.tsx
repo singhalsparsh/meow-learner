@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Mochi } from "@/components/mascot/Mochi";
 import type { Question } from "@/lib/content/schema";
 import { matchVoiceCommand } from "@/lib/tutor/voice-commands";
@@ -419,6 +420,15 @@ export function VoiceDock({ question }: { question: Question }) {
           >
             Reconnect
           </button>
+        )}
+        {judgeMode === "submit" && outcomes.length > 0 && (
+          <Link
+            href={`/learn/${question.slug}/report`}
+            className="rounded-md border border-border px-1.5 text-xs text-foreground transition-colors hover:bg-surface-2"
+            title="Open submission report"
+          >
+            📄
+          </Link>
         )}
         <button onClick={() => setOpen(false)} className="ml-auto rounded-md px-2 text-xs text-muted-foreground hover:text-foreground">
           ✕
