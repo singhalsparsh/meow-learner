@@ -5,7 +5,6 @@ import { useUser } from "@clerk/nextjs";
 import { toast } from "sonner";
 import { ANON_USER_ID } from "@/lib/local/progress.repo";
 import { getCode, saveCode } from "@/lib/local/code.repo";
-import { recordCopy } from "@/lib/editor/clipboard-guard";
 import type { StarterMode } from "@/lib/local/dexie";
 import type { Question } from "@/lib/content/schema";
 import type { Lang } from "@/lib/runtime/types";
@@ -152,7 +151,6 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
   const copySource = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(source);
-      void recordCopy(source);
       toast("Copied", { description: "Editor content copied." });
     } catch {
       // ignore

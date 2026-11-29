@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { toast } from "sonner";
 import { EditorState, Compartment } from "@codemirror/state";
 import {
   EditorView,
@@ -26,14 +25,6 @@ import { python } from "@codemirror/lang-python";
 import { cpp } from "@codemirror/lang-cpp";
 import { THEME } from "./theme";
 import { SYNTAX } from "./syntax";
-import {
-  blockPaste,
-  installGlobalGuards,
-  recordCopy,
-  registerEditorRoot,
-  unregisterEditorRoot,
-  verifyPaste,
-} from "@/lib/editor/clipboard-guard";
 import type { Lang } from "@/lib/runtime/types";
 
 const langCompartment = new Compartment();
@@ -103,9 +94,6 @@ export function CodeEditor({
   const viewRef = useRef<EditorView | null>(null);
   const onRunRef = useRef(onRun);
   const onSaveRef = useRef(onSave);
-  // Short window after a validated paste event during which `beforeinput` with
-  // inputType "insertFromPaste" is permitted to proceed.
-  const allowPasteUntilRef = useRef(0);
 
   useEffect(() => {
     onRunRef.current = onRun;
@@ -118,8 +106,6 @@ export function CodeEditor({
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-
-    installGlobalGuards();
 
     const state = EditorState.create({
       doc: value,
@@ -161,20 +147,6 @@ export function CodeEditor({
         ]),
         THEME,
         SYNTAX,
-        EditorView.domEventHandlers({
-          copy: () => {
-            const selection = view.state.selection.main;
-            if (!selection.empty) {
-              void recordCopy(view.state.sliceDoc(selection.from, selection.to));
-            }
-          },
-          cut: () => {
-            const selection = view.state.selection.main;
-            if (!selection.empty) {
-              void recordCopy(view.state.sliceDoc(selection.from, selection.to));
-            }
-          },
-        }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !readOnly) {
             onChange(update.state.doc.toString());
@@ -186,66 +158,8 @@ export function CodeEditor({
     });
     const view = new EditorView({ state, parent: host });
     viewRef.current = view;
-    registerEditorRoot(host);
-
-    const onPaste = (event: ClipboardEvent) => {
-      const text = event.clipboardData?.getData("text/plain") ?? "";
-      const verdict = verifyPaste(text);
-      if (!verdict.ok) {
-        blockPaste(verdict.reason ?? "denied", new Error().stack);
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        toast("Paste blocked", {
-          description: "Only code copied from inside this editor can be pasted here.",
-        });
-        return;
-      }
-      allowPasteUntilRef.current = Date.now() + 1500;
-    };
-
-    const onBeforeInput = (event: Event) => {
-      const input = event as InputEvent;
-      if (input.inputType !== "insertFromPaste") return;
-      if (Date.now() > allowPasteUntilRef.current) {
-        blockPaste("beforeinput-insertFromPaste", new Error().stack);
-        event.preventDefault();
-        event.stopImmediatePropagation();
-      }
-    };
-
-    const onDrop = (event: Event) => {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      blockPaste("drop");
-    };
-
-    const onDragStart = (event: Event) => {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      blockPaste("dragstart");
-    };
-
-    const onAuxClick = (event: Event) => {
-      if ((event as MouseEvent).button === 1) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        blockPaste("auxclick-middle");
-      }
-    };
-
-    host.addEventListener("paste", onPaste, true);
-    host.addEventListener("beforeinput", onBeforeInput, true);
-    host.addEventListener("drop", onDrop, true);
-    host.addEventListener("dragstart", onDragStart, true);
-    host.addEventListener("auxclick", onAuxClick, true);
 
     return () => {
-      host.removeEventListener("paste", onPaste, true);
-      host.removeEventListener("beforeinput", onBeforeInput, true);
-      host.removeEventListener("drop", onDrop, true);
-      host.removeEventListener("dragstart", onDragStart, true);
-      host.removeEventListener("auxclick", onAuxClick, true);
-      unregisterEditorRoot(host);
       view.destroy();
       viewRef.current = null;
     };
