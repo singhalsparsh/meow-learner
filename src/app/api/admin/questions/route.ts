@@ -1,0 +1,58 @@
+import { NextResponse } from "next/server";
+import { writeFile, mkdir } from "node:fs/promises";
+import path from "node:path";
+import { QuestionSchema } from "@/lib/content/schema";
+
+const QUESTIONS_DIR = path.join(process.cwd(), "content", "questions");
+
+function sanitizeSlug(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function toFile(question: unknown) {
+  const parsed = QuestionSchema.safeParse(question);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
+  }
+  const q = parsed.data;
+  const slug = sanitizeSlug(q.slug || q.id);
+  if (!slug) return { ok: false as const, error: "slug is required" };
+  const payload = { ...q, id: slug, slug };
+  return { ok: true as const, slug, payload };
+}
+
+export async function POST(request: Request) {
+  try {
+    await mkdir(QUESTIONS_DIR, { recursive: true });
+    const body = await request.json();
+    const items = Array.isArray(body) ? body : [body];
+
+    if (items.length === 0) {
+      return NextResponse.json({ ok: false, error: "No questions supplied" }, { status: 400 });
+    }
+
+    const written: string[] = [];
+    const errors: string[] = [];
+
+    for (const item of items) {
+      const result = toFile(item);
+      if (!result.ok) {
+        errors.push(result.error);
+        continue;
+      }
+      const filePath = path.join(QUESTIONS_DIR, `${result.slug}.json`);
+      await writeFile(filePath, JSON.stringify(result.payload, null, 2) + "\n", "utf8");
+      written.push(result.slug);
+    }
+
+    return NextResponse.json({ ok: true, written, errors });
+  } catch (error) {
+    return NextResponse.json(
+      { ok: false, error: error instanceof Error ? error.message : String(error) },
+      { status: 500 },
+    );
+  }
+}
