@@ -131,9 +131,12 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
   const [segmentIndex, setSegmentIndex] = useState(0);
   const [liveLog, setLiveLog] = useState<Array<{ who: "user" | "mochi"; text: string }>>([]);
   const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const abortRef = useRef(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const busyRef = useRef(false);
+  const keepLiveRef = useRef(true);
   const lastSpeechAtRef = useRef(0);
 
   const startTeaching = async () => {
@@ -142,7 +145,12 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
     for (let i = 0; i < segments.length; i++) {
       if (abortRef.current) return;
       setSegmentIndex(i);
-      await speak(segments[i]!.text, voice);
+      setSpeaking(true);
+      try {
+        await speak(segments[i]!.text, voice);
+      } finally {
+        setSpeaking(false);
+      }
     }
     markDelivered(question.slug);
     beginLive();
@@ -162,9 +170,14 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
     }
   };
 
-  const assistantSpeak = (text: string) => {
+  const assistantSpeak = async (text: string) => {
     setLiveLog((l) => [...l, { who: "mochi", text }]);
-    return speak(text, voice);
+    setSpeaking(true);
+    try {
+      await speak(text, voice);
+    } finally {
+      setSpeaking(false);
+    }
   };
 
   const runCommand = async (command: VoiceCommand, levelNow: number): Promise<number> => {
@@ -266,13 +279,26 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
       })();
     };
 
+    const restart = () => {
+      if (!keepLiveRef.current) return;
+      window.setTimeout(() => {
+        try {
+          recognition.start();
+          setListening(true);
+        } catch {
+          setListening(false);
+        }
+      }, 450);
+    };
+
     recognition.onerror = () => {
       setListening(false);
-      void assistantSpeak("I couldn't hear clearly. Keep speaking, or type a command.");
+      restart();
     };
 
     recognition.onend = () => {
       setListening(false);
+      restart();
     };
 
     try {
@@ -301,6 +327,7 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
 
   useEffect(() => {
     return () => {
+      keepLiveRef.current = false;
       cancelSpeech();
       recognitionRef.current?.abort();
     };
@@ -421,37 +448,48 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
                     </div>
                   ))}
                 </div>
-                {!listening && (
-                  <form
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const input = event.currentTarget.elements.namedItem("cmd") as HTMLInputElement;
-                      const text = input.value.trim();
-                      input.value = "";
-                      if (!text) return;
-                      setLiveLog((l) => [...l, { who: "user", text }]);
-                      void (async () => {
-                        busyRef.current = true;
-                        try {
-                          const match = matchVoiceCommand(text);
-                          if (match.command) await runCommand(match.command, 0);
-                          else await chatResponse(text);
-                        } finally {
-                          busyRef.current = false;
-                        }
-                      })();
-                    }}
-                    className="mt-3 flex gap-2"
-                  >
-                    <input
-                      name="cmd"
-                      placeholder='Type: "hint", "run it", "done"…'
-                      className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60"
-                    />
-                    <button type="submit" className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-primary-foreground">
-                      Say
-                    </button>
-                  </form>
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const input = event.currentTarget.elements.namedItem("cmd") as HTMLInputElement;
+                    const text = input.value.trim();
+                    input.value = "";
+                    if (!text) return;
+                    setLiveLog((l) => [...l, { who: "user", text }]);
+                    void (async () => {
+                      setProcessing(true);
+                      try {
+                        const match = matchVoiceCommand(text);
+                        if (match.command) await runCommand(match.command, 0);
+                        else await chatResponse(text);
+                      } finally {
+                        setProcessing(false);
+                      }
+                    })();
+                  }}
+                  className="mt-3 flex gap-2"
+                >
+                  <input
+                    name="cmd"
+                    placeholder="Write your doubt — Mochi will explain by voice"
+                    className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                  />
+                  <button type="submit" disabled={processing} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
+                    Ask
+                  </button>
+                </form>
+
+                {speaking && (
+                  <div className="mt-4 flex h-8 items-end justify-center gap-1">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <span
+                        key={i}
+                        className="w-1.5 rounded-full bg-accent"
+                        style={{ animation: `mochi-wave 0.7s ease-in-out ${i * 0.08}s infinite alternate` }}
+                      />
+                    ))}
+                    <style>{`@keyframes mochi-wave { from { height: 6px; } to { height: 28px; } }`}</style>
+                  </div>
                 )}
               </div>
             )}
