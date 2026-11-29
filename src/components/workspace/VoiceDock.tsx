@@ -9,6 +9,7 @@ import { hintCard, nextHintLevel } from "@/lib/tutor/hints";
 import { isFiller, safeSpoken } from "@/lib/tutor/speech";
 import { ensureEngine, EngineUnavailable, type LLMChatMessage } from "@/lib/llm/engine";
 import { useJudgeStore } from "@/stores/judge";
+import { getMode } from "@/lib/mode";
 import { ANON_USER_ID } from "@/lib/local/progress.repo";
 
 function speak(text: string): Promise<void> {
@@ -94,13 +95,8 @@ export function VoiceDock({ question }: { question: Question }) {
   const [listening, setListening] = useState(false);
   const [muted, setMuted] = useState(false);
   const [hasRec, setHasRec] = useState(false);
-  const [simple] = useState(() => {
-    try {
-      return window.localStorage.getItem("mow.mode") === "simple";
-    } catch {
-      return false;
-    }
-  });
+  const [mode] = useState(() => getMode());
+  const micEnabled = mode === "guided";
   const lastUserRef = useRef("");
   const pendingQRef = useRef<string | null>(null);
   const launch = useJudgeStore((s) => s.launch);
@@ -335,8 +331,9 @@ export function VoiceDock({ question }: { question: Question }) {
     return () => window.clearInterval(timer);
   }, []);
 
-  // Voice input (optional) — start listening when available.
+  // Voice input (guided only) — start listening when available.
   useEffect(() => {
+    if (mode !== "guided") return;
     const rec = createRec((text) => acceptUser(text));
     if (!rec) return;
     recRef.current = rec;
@@ -376,7 +373,7 @@ export function VoiceDock({ question }: { question: Question }) {
       if (restartTimer !== null) clearTimeout(restartTimer);
       rec.abort();
     };
-  }, []);
+  }, [mode]);
 
   const submit = async () => {
     const text = input.trim();
@@ -385,7 +382,7 @@ export function VoiceDock({ question }: { question: Question }) {
     acceptUser(text);
   };
 
-  if (simple) return null;
+  if (mode === "simple") return null;
 
   if (!open) {
     return (
@@ -411,24 +408,28 @@ export function VoiceDock({ question }: { question: Question }) {
             <style>{`@keyframes mochi-wave { from { height: 3px; } to { height: 14px; } }`}</style>
           </span>
         )}
-        <span className={"size-2 rounded-full " + (listening ? "animate-pulse bg-success" : "bg-muted")} title={listening ? "listening" : "mic off"} />
-        <button
-          onClick={toggleMute}
-          className="flex size-7 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground"
-          title={muted ? "Unmute mic" : "Mute mic"}
-          aria-label={muted ? "Unmute microphone" : "Mute microphone"}
-          aria-pressed={muted}
-        >
-          {muted ? <MicOffIcon /> : <MicOnIcon />}
-        </button>
-        {!listening && hasRec && !muted && (
-          <button
-            onClick={reconnectMic}
-            className="rounded-md border border-border px-1.5 text-xs text-foreground"
-            title="Reconnect mic"
-          >
-            Reconnect
-          </button>
+        {micEnabled && (
+          <>
+            <span className={"size-2 rounded-full " + (listening ? "animate-pulse bg-success" : "bg-muted")} title={listening ? "listening" : "mic off"} />
+            <button
+              onClick={toggleMute}
+              className="flex size-7 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground"
+              title={muted ? "Unmute mic" : "Mute mic"}
+              aria-label={muted ? "Unmute microphone" : "Mute microphone"}
+              aria-pressed={muted}
+            >
+              {muted ? <MicOffIcon /> : <MicOnIcon />}
+            </button>
+            {!listening && hasRec && !muted && (
+              <button
+                onClick={reconnectMic}
+                className="rounded-md border border-border px-1.5 text-xs text-foreground"
+                title="Reconnect mic"
+              >
+                Reconnect
+              </button>
+            )}
+          </>
         )}
         {judgeMode === "submit" && outcomes.length > 0 && (
           <Link
