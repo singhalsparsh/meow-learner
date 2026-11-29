@@ -1,12 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { Badge } from "@/components/ui/badge";
 import { getQuestionBySlug, listQuestions } from "@/lib/content/load";
 import type { Question } from "@/lib/content/schema";
 import { StatementPanel } from "@/components/tutor/StatementPanel";
-import { StarterCodeBlock } from "@/components/tutor/StarterCodeBlock";
-import { TutorStage } from "@/components/tutor/TutorStage";
+
+/**
+ * Editor is lazy-loaded so CodeMirror + the runtimes never inflate the initial
+ * JS of /learn/[slug] (B6.2).
+ */
+const JudgePanel = dynamic(() =>
+  import("@/components/tutor/JudgePanel").then((m) => m.JudgePanel),
+  { ssr: false, loading: () => <EditorSkeleton /> },
+);
 
 type Params = Promise<{ slug: string }>;
 
@@ -33,7 +41,12 @@ export default async function ProblemPage({ params }: { params: Params }) {
   const next = index >= 0 && index < all.length - 1 ? all[index + 1] : undefined;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1.2fr_1fr]">
+    <div className="grid gap-8 lg:grid-cols-[38%_62%]">
+      {/* Panel first in source order → stacked layout shows editor first below 1024px */}
+      <div className="order-first lg:order-none">
+        <JudgePanel question={question} />
+      </div>
+
       <div className="space-y-10">
         <header className="space-y-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -66,11 +79,6 @@ export default async function ProblemPage({ params }: { params: Params }) {
           )}
         </nav>
       </div>
-
-      <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
-        <StarterCodeBlock question={question} />
-        <TutorStage />
-      </aside>
     </div>
   );
 }
@@ -81,4 +89,10 @@ function difficultyVariant(
   if (difficulty === "easy") return "secondary";
   if (difficulty === "medium") return "default";
   return "destructive";
+}
+
+function EditorSkeleton() {
+  return (
+    <div className="h-[420px] animate-pulse rounded-xl border border-border bg-surface" />
+  );
 }

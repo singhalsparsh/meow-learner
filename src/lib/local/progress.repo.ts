@@ -1,4 +1,4 @@
-import { db, type ProgressRow } from "./dexie";
+import { db, type AttemptRow, type ProgressRow } from "./dexie";
 
 /**
  * The only way the app touches the progress table. Every write sets
@@ -58,6 +58,14 @@ export async function pendingDeltas(userId: string): Promise<ProgressRow[]> {
     .equals(userId)
     .and((row) => row.dirty)
     .toArray();
+}
+
+/**
+ * Record one completed judge run locally (B4). Always dirty so the outbox can
+ * replay it later; never pushed in Phase 2.
+ */
+export async function addAttempt(attempt: Omit<AttemptRow, "localId" | "dirty">): Promise<void> {
+  await db.attempts.add({ ...attempt, dirty: true });
 }
 
 // TODO(phase-6): migrate 'anon' rows to the signed-in userId on login.

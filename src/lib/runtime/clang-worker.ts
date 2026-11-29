@@ -16,7 +16,7 @@ type Compiler = Awaited<ReturnType<typeof createCompiler>>;
  * scripts/copy-runtime-assets.ts); the main thread enforces hard time kills
  * via Worker.terminate().
  */
-let compilers: { c?: Compiler; cpp?: Compiler } = {};
+const compilers: { c?: Compiler; cpp?: Compiler } = {};
 
 async function compilerFor(lang: "c" | "cpp", onProgress?: (v: number) => void): Promise<Compiler> {
   if (!compilers[lang]) {
