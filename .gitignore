@@ -25,3 +25,7 @@ coverage/
 # vendored runtime assets (rebuilt by scripts/copy-runtime-assets.ts)
 public/clang/
 public/pyodide/
+
+# playwright artifacts
+test-results/
+playwright-report/
