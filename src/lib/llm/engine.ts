@@ -101,31 +101,62 @@ function pickModelEntry(list: readonly ModelEntry[]): ModelEntry {
   throw new EngineUnavailable("No small Qwen2.5 model found in the web-llm manifest.");
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => never): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(onTimeout());
+    }, ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
+const ENGINE_INIT_TIMEOUT_MS = 120_000;
+
 async function createEngine(onProgress?: (p: EngineProgress) => void): Promise<LLMEngine> {
   const { CreateWebWorkerMLCEngine, prebuiltAppConfig } = await import("@mlc-ai/web-llm");
-  const worker = new Worker(new URL("./llm.worker.mjs", import.meta.url), { type: "module" });
+  // Static classic worker (bundled via esbuild to public/workers/llm.worker.js)
+  // — avoids Turbopack worker-bundling quirks entirely.
+  const worker = new Worker("/workers/llm.worker.js");
   const manifest = prebuiltAppConfig as unknown as { model_list?: ModelEntry[] };
   const entry = pickModelEntry(manifest.model_list ?? []);
   assertUpstreamOnly(entry);
 
   let lastLoaded = 0;
   let lastAt = 0;
-  const handle = await CreateWebWorkerMLCEngine(worker, String(entry.model_id ?? entry.model), {
-    initProgressCallback: (report: { progress?: number; loaded?: number; total?: number }) => {
-      const now = performance.now();
-      const loaded = report.loaded ?? 0;
-      const speedBps =
-        lastAt > 0 && now > lastAt ? ((loaded - lastLoaded) / ((now - lastAt) / 1000)) : 0;
-      lastLoaded = loaded;
-      lastAt = now;
-      onProgress?.({
-        progress: report.progress ?? (report.total ? loaded / report.total : 0),
-        loadedBytes: loaded,
-        totalBytes: report.total ?? 0,
-        speedBps: Math.max(0, speedBps),
-      });
+  const handle = await withTimeout(
+    CreateWebWorkerMLCEngine(worker, String(entry.model_id ?? entry.model), {
+      initProgressCallback: (report: { progress?: number; loaded?: number; total?: number }) => {
+        const now = performance.now();
+        const loaded = report.loaded ?? 0;
+        const speedBps =
+          lastAt > 0 && now > lastAt ? ((loaded - lastLoaded) / ((now - lastAt) / 1000)) : 0;
+        lastLoaded = loaded;
+        lastAt = now;
+        onProgress?.({
+          progress: report.progress ?? (report.total ? loaded / report.total : 0),
+          loadedBytes: loaded,
+          totalBytes: report.total ?? 0,
+          speedBps: Math.max(0, speedBps),
+        });
+      },
+    } as never),
+    ENGINE_INIT_TIMEOUT_MS,
+    () => {
+      worker.terminate();
+      throw new EngineUnavailable(
+        `Model download timed out after ${ENGINE_INIT_TIMEOUT_MS / 1000}s — check the network/GPU.`,
+      );
     },
-  } as never);
+  );
 
   let lastTokensPerSec = 0;
 
