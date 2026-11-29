@@ -10,7 +10,7 @@ import { hintCard, nextHintLevel } from "@/lib/tutor/hints";
 import { isFiller, safeSpoken } from "@/lib/tutor/speech";
 import { ensureEngine, EngineUnavailable, type LLMChatMessage } from "@/lib/llm/engine";
 import { useJudgeStore } from "@/stores/judge";
-import { getMode } from "@/lib/mode";
+import { getMode, type AppMode } from "@/lib/mode";
 import { ANON_USER_ID } from "@/lib/local/progress.repo";
 
 function speak(text: string): Promise<void> {
