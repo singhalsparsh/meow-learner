@@ -63,6 +63,30 @@ export function getQuestionBySlug(slug: string): Question | undefined {
   return questions.find((question) => question.slug === slug);
 }
 
+// ---- Database-backed dynamic loading (admin-added questions appear live) ----
+
+export async function listQuestionsForSite(): Promise<Question[]> {
+  try {
+    const { listDbQuestions } = await import("@/lib/db");
+    const rows = await listDbQuestions();
+    if (rows.length > 0) return rows as Question[];
+  } catch {
+    // DB unavailable — fall back to bundled content.
+  }
+  return listQuestions();
+}
+
+export async function getQuestionBySlugForSite(slug: string): Promise<Question | undefined> {
+  try {
+    const { getDbQuestion } = await import("@/lib/db");
+    const row = await getDbQuestion(slug);
+    if (row) return row as Question;
+  } catch {
+    // fall through
+  }
+  return questions.find((question) => question.slug === slug);
+}
+
 export function questionCount(): number {
   return questions.length;
 }

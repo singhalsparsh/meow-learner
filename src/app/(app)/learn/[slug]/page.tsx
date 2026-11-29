@@ -1,15 +1,13 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { getQuestionBySlug, listQuestions } from "@/lib/content/load";
+import { getQuestionBySlug, getQuestionBySlugForSite, listQuestionsForSite } from "@/lib/content/load";
 import { ProblemWorkspace } from "@/components/workspace/ProblemWorkspace";
 import { GuidedTeacherOverlayHost } from "@/components/workspace/GuidedTeacherOverlay";
 import { VoiceDock } from "@/components/workspace/VoiceDock";
 
 type Params = Promise<{ slug: string }>;
 
-export function generateStaticParams() {
-  return listQuestions().map((question) => ({ slug: question.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params;
@@ -19,12 +17,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 export default async function ProblemPage({ params }: { params: Params }) {
   const { slug } = await params;
-  const question = getQuestionBySlug(slug);
+  const question = await getQuestionBySlugForSite(slug);
   if (!question) {
     notFound();
   }
 
-  const all = listQuestions();
+  const all = await listQuestionsForSite();
   const index = all.findIndex((item) => item.slug === slug) + 1;
 
   return (

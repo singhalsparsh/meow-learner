@@ -6,7 +6,9 @@ export const metadata: Metadata = {
   title: "Learn",
 };
 
-export default function LearnPage() {
-  const questions = listQuestions();
+export const dynamic = "force-dynamic";
+
+export default async function LearnPage() {
+  const questions = await listQuestionsForSite();
   return <LearnList questions={questions} />;
 }

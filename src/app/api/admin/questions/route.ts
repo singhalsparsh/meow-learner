@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { writeFile, mkdir, readdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { QuestionSchema } from "@/lib/content/schema";
+import { deleteDbQuestion, upsertQuestion } from "@/lib/db";
 
 const QUESTIONS_DIR = path.join(process.cwd(), "content", "questions");
 
@@ -238,6 +239,11 @@ export async function DELETE(request: Request) {
       const filePath = path.join(QUESTIONS_DIR, `${slug}.json`);
       try {
         await unlink(filePath);
+        try {
+          await deleteDbQuestion(slug);
+        } catch {
+          // DB unavailable
+        }
         deleted.push(slug);
       } catch {
         missing.push(slug);
@@ -273,6 +279,11 @@ export async function POST(request: Request) {
       }
       const filePath = path.join(QUESTIONS_DIR, `${result.slug}.json`);
       await writeFile(filePath, JSON.stringify(result.payload, null, 2) + "\n", "utf8");
+      try {
+        await upsertQuestion(result.payload as Record<string, unknown>);
+      } catch {
+        // DB unavailable — file write still persisted.
+      }
       written.push(result.slug);
     }
 

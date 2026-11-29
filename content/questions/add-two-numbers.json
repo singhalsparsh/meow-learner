@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "id": "add-two-numbers",
+  "slug": "add-two-numbers",
+  "title": "Add Two Numbers",
+  "difficulty": "easy",
+  "topics": [
+    "math",
+    "implementation"
+  ],
+  "ioMode": "stdio",
+  "voiceReady": true,
+  "glossary": [
+    {
+      "term": "stdin",
+      "plain": "Standard input — where the program reads data from (usually the keyboard or a piped file)."
+    },
+    {
+      "term": "stdout",
+      "plain": "Standard output — where the program writes its results (usually the terminal)."
+    },
+    {
+      "term": "64-bit integer",
+      "plain": "An integer type that can hold values roughly between -9.2e18 and 9.2e18, enough for sums of two values up to 10^9."
+    }
+  ],
+  "harness": {
+    "raw": {
+      "c": "",
+      "cpp": ""
+    },
+    "leetcode": {
+      "c": "",
+      "cpp": ""
+    }
+  },
+  "estimatedMinutes": 5,
+  "statement": {
+    "markdown": "You are given two integers, `a` and `b`. Your task is to compute and print their sum, `a + b`.",
+    "inputFormat": "A single line containing two space-separated integers `a` and `b`.",
+    "outputFormat": "Print a single integer — the sum of `a` and `b`.",
+    "examples": [
+      {
+        "input": "3 5\n",
+        "output": "8"
+      },
+      {
+        "input": "-2 7\n",
+        "output": "5"
+      }
+    ]
+  },
+  "constraints": [
+    "-10^9 <= a, b <= 10^9",
+    "The sum a + b fits in a 64-bit signed integer."
+  ],
+  "starterCode": {
+    "python": "a, b = map(int, input().split())\n# TODO: print the sum of a and b\n",
+    "c": "#include <stdio.h>\n\nint main() {\n    long long a, b;\n    scanf(\"%lld %lld\", &a, &b);\n    // TODO: print the sum of a and b\n    return 0;\n}\n",
+    "cpp": "#include <iostream>\nusing namespace std;\n\nint main() {\n    long long a, b;\n    cin >> a >> b;\n    // TODO: print the sum of a and b\n    return 0;\n}\n"
+  },
+  "tests": [
+    {
+      "id": "1",
+      "input": "3 5\n",
+      "expected": "8",
+      "hidden": false,
+      "comparator": "tokens"
+    },
+    {
+      "id": "2",
+      "input": "-2 7\n",
+      "expected": "5",
+      "hidden": false,
+      "comparator": "tokens"
+    },
+    {
+      "id": "3",
+      "input": "0 0\n",
+      "expected": "0",
+      "hidden": true,
+      "comparator": "tokens"
+    },
+    {
+      "id": "4",
+      "input": "-1000000000 -1000000000\n",
+      "expected": "-2000000000",
+      "hidden": true,
+      "comparator": "tokens"
+    },
+    {
+      "id": "5",
+      "input": "1000000000 1000000000\n",
+      "expected": "2000000000",
+      "hidden": true,
+      "comparator": "tokens"
+    }
+  ],
+  "hints": [
+    {
+      "level": 1,
+      "kind": "nudge",
+      "text": "Read the two integers `a` and `b` from standard input."
+    },
+    {
+      "level": 2,
+      "kind": "concept",
+      "text": "Compute their sum `a + b`."
+    },
+    {
+      "level": 3,
+      "kind": "sketch",
+      "text": "Print the result to standard output."
+    }
+  ],
+  "solution": {
+    "code": {
+      "python": "a, b = map(int, input().split())\nprint(a + b)\n",
+      "c": "#include <stdio.h>\n\nint main() {\n    long long a, b;\n    scanf(\"%lld %lld\", &a, &b);\n    printf(\"%lld\\n\", a + b);\n    return 0;\n}\n",
+      "cpp": "#include <iostream>\nusing namespace std;\n\nint main() {\n    long long a, b;\n    cin >> a >> b;\n    cout << a + b << endl;\n    return 0;\n}\n"
+    },
+    "approachBullets": [
+      "Read the two integers `a` and `b` from standard input.",
+      "Compute their sum `a + b`.",
+      "Print the result to standard output.",
+      "Use 64-bit integers (long long / Python int) since the values and sum can exceed 32-bit range."
+    ],
+    "commonMistakes": [
+      "Off-by-one errors."
+    ],
+    "complexity": {
+      "time": "O(1) time, O(1) space",
+      "space": "O(1)"
+    }
+  },
+  "tutorScript": {
+    "intro": "In this problem you'll read two integers and print their sum. It's a gentle warm-up for input/output handling.",
+    "conceptCheck": [
+      "How do you read two space-separated integers in one line?",
+      "Why might a 32-bit integer be insufficient here?"
+    ],
+    "stallPrompt": "Try reading the two numbers first and printing them back to confirm your input parsing works.",
+    "wrapUp": [
+      "You computed a + b in O(1) time.",
+      "You practiced reading multiple integers from a single line.",
+      "Remember to use 64-bit types when values can be large."
+    ],
+    "coldOpen": {
+      "greet": "Hey! Let's solve a quick addition problem.",
+      "frame": "You'll be given two integers on one line and need to print their sum.",
+      "example": "For input `3 5`, the output is `8`.",
+      "tests": "We'll check a few cases, including negatives and large values.",
+      "handover": "Go ahead and try it — read the two numbers, add them, and print the result."
+    }
+  },
+  "limits": {
+    "timeMs": 5000
+  }
+}
