@@ -89,7 +89,9 @@ export async function runTests(
 
     const raw = await runner(lang, compiledId, test.input, perTestMs);
 
-    const mismatch = !compareOutput(raw.stdout, test.expected, test.comparator);
+    const actualOutput = raw.stdout ?? "";
+    const expectedOutput = test.expected ?? "";
+    const mismatch = !compareOutput(actualOutput, expectedOutput, test.comparator);
     const verdict = resolveVerdict({
       compileError: lang !== "python" && Boolean(raw.diagnostics),
       timedOut: raw.timedOut,
@@ -106,8 +108,8 @@ export async function runTests(
     };
 
     if (!test.hidden) {
-      outcome.expected = test.expected;
-      outcome.actual = raw.stdout;
+      outcome.expected = expectedOutput;
+      outcome.actual = actualOutput;
     } else {
       outcome.result = {
         verdict,

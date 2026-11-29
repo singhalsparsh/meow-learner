@@ -14,7 +14,7 @@ export const DEFAULT_COMPARATOR_MODE: ComparatorMode = "tokens";
 const FLOAT_TOLERANCE = 1e-6;
 
 function normalizeTrailing(s: string): string {
-  const lines = s.replace(/\r\n/g, "\n").split("\n");
+  const lines = (s ?? "").replace(/\r\n/g, "\n").split("\n");
   while (lines.length > 0 && lines[lines.length - 1]!.trim() === "") {
     lines.pop();
   }

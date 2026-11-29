@@ -28,7 +28,7 @@ export function MacCodeBlock({ label, code, lineNumbers = true }: MacCodeBlockPr
     }
   }
 
-  const lines = code.replace(/\n$/, "").split("\n");
+  const lines = (code ?? "").replace(/\n$/, "").split("\n");
 
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-surface-2">

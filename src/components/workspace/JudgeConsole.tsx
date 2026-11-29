@@ -15,7 +15,7 @@ function formatMs(ms: number): string {
 }
 
 function renderWhitespace(text: string): string {
-  return text.replace(/ /g, "·").replace(/\n/g, "¶\n");
+  return (text ?? "").replace(/ /g, "·").replace(/\n/g, "¶\n");
 }
 
 function VerdictChip({ verdict }: { verdict: string }) {
@@ -44,7 +44,8 @@ function VerdictChip({ verdict }: { verdict: string }) {
 }
 
 function OutputBlock({ label, text, whitespace }: { label: string; text: string; whitespace: boolean }) {
-  if (text.length === 0) {
+  const safeText = text ?? "";
+  if (safeText.length === 0) {
     return (
       <div className="min-w-0 flex-1">
         <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</div>
@@ -56,7 +57,7 @@ function OutputBlock({ label, text, whitespace }: { label: string; text: string;
     <div className="min-w-0 flex-1">
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</div>
       <pre className="whitespace-pre-wrap break-words rounded-md bg-surface-2 p-2 font-mono text-xs leading-relaxed text-foreground/90">
-        {whitespace ? renderWhitespace(text) : text}
+        {whitespace ? renderWhitespace(safeText) : safeText}
       </pre>
     </div>
   );
