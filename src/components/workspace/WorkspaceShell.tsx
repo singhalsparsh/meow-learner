@@ -14,6 +14,7 @@ import { useSessionStore } from "@/stores/session";
 import type { Question } from "@/lib/content/schema";
 import { ProblemPane } from "./ProblemPane";
 import { TutorPane } from "./TutorPane";
+import { GuidedTutor } from "./GuidedTutor";
 import { normalizeSizes, type PaneConstraint } from "@/lib/workspace/pane-sizes";
 
 const EditorPane = dynamic(() => import("./EditorPane").then((m) => m.EditorPane), {
@@ -187,6 +188,11 @@ export function WorkspaceShell({ question }: WorkspaceShellProps) {
 
   const problemContent = <ProblemPane question={question} />;
   const editorContent = <EditorPane question={question} fullscreen={fullscreen} onToggleFullscreen={toggleFullscreen} />;
+  const tutorContent = question.voiceReady ? (
+    <GuidedTutor question={question} />
+  ) : (
+    <TutorPane question={question} />
+  );
 
   if (mode === "single") {
     return (
@@ -216,7 +222,7 @@ export function WorkspaceShell({ question }: WorkspaceShellProps) {
           ))}
         </div>
         <div className="min-h-0 flex-1 overflow-hidden">
-          {tab === "problem" ? problemContent : tab === "editor" ? editorContent : <TutorPane question={question} />}
+          {tab === "problem" ? problemContent : tab === "editor" ? editorContent : tutorContent}
         </div>
       </div>
     );
@@ -254,7 +260,7 @@ export function WorkspaceShell({ question }: WorkspaceShellProps) {
               className="absolute inset-0 z-20 bg-black/40"
             />
             <aside className="absolute inset-y-0 right-0 z-30 w-[320px] border-l border-border bg-surface shadow-xl">
-              <TutorPane question={question} />
+              {tutorContent}
             </aside>
           </>
         )}
@@ -317,7 +323,7 @@ export function WorkspaceShell({ question }: WorkspaceShellProps) {
           onCollapse={() => setTutorCollapsed(true)}
           onExpand={() => setTutorCollapsed(false)}
         >
-          <TutorPane question={question} />
+          {tutorContent}
         </Panel>
       </PanelGroup>
       {tutorCollapsed && <Rail side="right" onOpen={() => tutorRef.current?.expand()} />}
