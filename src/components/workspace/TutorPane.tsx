@@ -120,7 +120,7 @@ export function TutorPane({ question }: { question: Question }) {
 
   const respondWithModel = async (text: string) => {
     const codeAsk =
-      /(?:write|give|show|need|want|ask).{0,14}(?:solution|code)|^solution(?: please)?$|^code(?: please)?$/i.test(
+      /(?:write|give|show|need|want|ask|can you|please).{0,18}(?:solution|code)|^solution(?: please)?$|^code(?: please)?$|implement|^code$/i.test(
         text,
       );
     if (codeAsk) {
@@ -151,7 +151,9 @@ export function TutorPane({ question }: { question: Question }) {
         : null,
     });
     const directive = classifyPrompt(text);
-    const prompt = `${SYSTEM_PROMPT}\n\n${directive}\n\nUse the exact problem, tests, and code below — answer regarding THIS problem.\n\n${context}\n\nStudent: ${text}\nMochi:`;
+    const solLang = snapshot.lang ?? editorPrefs.lang ?? "cpp";
+    const langNote = `The student is coding in ${solLang === "cpp" ? "C++" : "C"} — answer in that language.`;
+    const prompt = `${SYSTEM_PROMPT}\n\n${directive}\n${langNote}\n\nUse the exact problem, tests, and code below — answer regarding THIS problem.\n\n${context}\n\nStudent: ${text}\nMochi:`;
 
     setLiveText("");
     liveRef.current = "";
@@ -476,7 +478,8 @@ function classifyPrompt(text: string): string {
 }
 
 function cleanReply(reply: string): string {
-  const lines = reply.split("\n").filter(Boolean);
+  const withoutThink = reply.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  const lines = withoutThink.split("\n").filter(Boolean);
   const kept = lines.filter((line, i) => {
     if (i > 2) return true;
     const l = line.toLowerCase();
