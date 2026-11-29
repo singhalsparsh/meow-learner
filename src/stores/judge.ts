@@ -51,7 +51,7 @@ export const useJudgeStore = create<JudgeState>((set, get) => ({
   launch: async (mode, question, userId) => {
     const { status, snapshot } = get();
     if (status === "warming" || status === "compiling" || status === "running") return;
-    const lang = snapshot.lang ?? "python";
+    const lang = snapshot.lang ?? "c";
 
     if (new TextEncoder().encode(snapshot.source).length > SOURCE_CAP_BYTES) {
       set({

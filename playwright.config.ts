@@ -25,13 +25,14 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm dev",
+    // Phase 2B runs the E2E suite against the production build (compiled
+    // workers, real chunk assets) rather than the dev server.
+    command: "pnpm exec next start -p 3100",
     url: "http://127.0.0.1:3100/learn/two-sum",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {
       MEOW_E2E_MODE: "true",
-      PORT: "3100",
     },
   },
 });

@@ -27,6 +27,19 @@ if (existsSync(clangAssets)) {
   process.exit(1);
 }
 
+// Static classic workers (no Turbopack bundling): clang toolchain IIFE plus
+// the worker scripts themselves under public/workers/.
+const workersDir = resolve(root, "public/workers");
+mkdirSync(workersDir, { recursive: true });
+const toolchainIife = resolve(root, "node_modules/@live-codes/clang-wasm/dist/clang-wasm-toolchain.global.js");
+if (existsSync(toolchainIife)) {
+  cpSync(toolchainIife, resolve(workersDir, "clang-toolchain.global.js"));
+  console.log("copied clang-wasm-toolchain.global.js -> public/workers/");
+} else {
+  console.error("missing @live-codes/clang-wasm/dist/clang-wasm-toolchain.global.js");
+  process.exit(1);
+}
+
 const pyodidePkg = resolve(root, "node_modules/pyodide");
 const pyTarget = resolve(root, "public/pyodide");
 mkdirSync(pyTarget, { recursive: true });

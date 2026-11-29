@@ -27,15 +27,33 @@ function tokens(s: string): string[] {
     .filter((t) => t.length > 0);
 }
 
+const NON_FINITE_TOKENS: Record<string, number> = {
+  nan: NaN,
+  inf: Infinity,
+  "-inf": -Infinity,
+  infinity: Infinity,
+  "-infinity": -Infinity,
+};
+
+function toNumber(t: string): number {
+  const lower = t.toLowerCase();
+  if (lower in NON_FINITE_TOKENS) return NON_FINITE_TOKENS[lower]!;
+  const n = Number(t);
+  return Number.isNaN(n) ? NaN : n;
+}
+
 function floats(s: string): number[] {
-  return tokens(s).map((t) => parseFloat(t));
+  return tokens(s).map((t) => toNumber(t));
 }
 
 function compareFloatSets(a: number[], b: number[]): boolean {
   if (a.length !== b.length) return false;
   return a.every((x, i) => {
     const y = b[i]!;
-    if (Number.isNaN(x) || Number.isNaN(y)) return x !== x && y !== y;
+    // NaN compares equal only to NaN; ±Infinity only to the same-signed
+    // infinity; -0 equals +0; otherwise tolerance.
+    if (Number.isNaN(x) || Number.isNaN(y)) return Number.isNaN(x) && Number.isNaN(y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return x === y;
     return Math.abs(x - y) <= FLOAT_TOLERANCE;
   });
 }

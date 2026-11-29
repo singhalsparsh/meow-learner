@@ -13,8 +13,9 @@ import { CodeEditor } from "@/components/editor/CodeEditor";
 import { useJudgeStore } from "@/stores/judge";
 import { JudgeConsole } from "./JudgeConsole";
 
-const LANGS: ReadonlyArray<{ id: "python" | "c" | "cpp"; label: string; filename: string; ext: string }> = [
-  { id: "python", label: "Python", filename: "solution.py", ext: "py" },
+// Python runtime is disabled in this build (unverified in the prod bundle);
+// C and C++ are the supported judge languages for Phase 2B.
+const LANGS: ReadonlyArray<{ id: "c" | "cpp"; label: string; filename: string; ext: string }> = [
   { id: "c", label: "C", filename: "main.c", ext: "c" },
   { id: "cpp", label: "C++", filename: "main.cpp", ext: "cpp" },
 ];
@@ -170,7 +171,7 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
           value={lang}
           onChange={(event) => {
             flushSave();
-            setLang(event.target.value as "python" | "c" | "cpp");
+            setLang(event.target.value as "c" | "cpp");
           }}
           aria-label="Language"
           className="h-7 cursor-pointer rounded-md border border-border bg-surface-2 px-2 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
@@ -305,11 +306,11 @@ function starterFor(mode: StarterMode, leetcodeStarter: string): string {
 }
 
 function readInitialPreferences(slug: string): { lang: Lang; mode: StarterMode } {
-  let lang: Lang = "python";
+  let lang: Lang = "c";
   let mode: StarterMode = "leetcode";
   try {
     const savedLang = window.localStorage.getItem(`${LANG_STORAGE_KEY}.${slug}`);
-    if (savedLang === "python" || savedLang === "c" || savedLang === "cpp") lang = savedLang;
+    if (savedLang === "c" || savedLang === "cpp") lang = savedLang;
     const savedMode = window.localStorage.getItem(`${STARTER_MODE_KEY}.${slug}`);
     if (savedMode === "raw" || savedMode === "leetcode") mode = savedMode;
   } catch {

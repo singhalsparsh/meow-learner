@@ -24,6 +24,7 @@ export interface PreparedRun {
 
 const IDLE_DISPOSE_MS = 10 * 60 * 1000;
 const WARM_TIMEOUT_MS = 20_000;
+const WARM_COLD_TIMEOUT_MS = 120_000;
 const COMPILE_COLD_TIMEOUT_MS = 30_000;
 const COMPILE_WARM_TIMEOUT_MS = 10_000;
 
@@ -45,6 +46,7 @@ interface WorkerSlot {
 const slots: Partial<Record<Lang, WorkerSlot>> = {};
 const lastCompiled: Partial<Record<Lang, string>> = {};
 const lastPreparedAt: Partial<Record<Lang, number>> = {};
+const lastWarmedAt: Partial<Record<Lang, number>> = {};
 
 function slotFor(lang: Lang): WorkerSlot {
   let slot = slots[lang];
@@ -56,15 +58,14 @@ function slotFor(lang: Lang): WorkerSlot {
 }
 
 function spawn(lang: Lang): Worker {
-  // Literal new Worker(new URL(...)) so Turbopack bundles the worker into a
-  // real JS chunk (a URL-only reference would emit a .ts media asset, which
-  // the server mime-types as video/mp2t and module loading fails).
+  // Static classic workers under public/workers/ — no Turbopack bundling, one
+  // code path in dev and prod, served as real JavaScript.
   switch (lang) {
     case "python":
-      return new Worker(new URL("./py-worker.mjs", import.meta.url), { type: "module" });
+      return new Worker("/workers/python.worker.mjs", { type: "module" });
     case "c":
     case "cpp":
-      return new Worker(new URL("./clang-worker.mjs", import.meta.url), { type: "module" });
+      return new Worker("/workers/clang.worker.js");
   }
 }
 
@@ -90,14 +91,20 @@ export function warmWorker(lang: Lang, onProgress?: (progress: WarmProgress) => 
   slot.lastUsedAt = Date.now();
   console.info("[judge:spawn]", lang, "gen=", slot.generation);
 
+  // Cold init (first load of a language) downloads the runtime assets and can
+  // take well over 20s (pyodide cold measured ~12–18s); warm re-init after an
+  // idle dispose is fast. Budget accordingly so a cold load isn't killed.
+  const cold = !lastWarmedAt[lang];
+  const warmTimeoutMs = cold ? WARM_COLD_TIMEOUT_MS : WARM_TIMEOUT_MS;
+
   const done = new Promise<void>((resolve, reject) => {
     const watchdog: ReturnType<typeof setTimeout> | null = setTimeout(() => {
       cleanup();
       slot.worker?.terminate();
       slot.worker = null;
       slot.warm = null;
-      reject(new Error(`runtime init timed out after ${WARM_TIMEOUT_MS / 1000}s`));
-    }, WARM_TIMEOUT_MS);
+      reject(new Error(`runtime init timed out after ${Math.round(warmTimeoutMs / 1000)}s`));
+    }, warmTimeoutMs);
 
     const cleanup = () => {
       if (watchdog !== null) clearTimeout(watchdog);
@@ -109,6 +116,7 @@ export function warmWorker(lang: Lang, onProgress?: (progress: WarmProgress) => 
     const onMessage = (event: MessageEvent) => {
       const data = event.data as { type?: string; kind?: "download" | "prepare"; value?: number; loadedBytes?: number; totalBytes?: number; error?: string };
       if (data.type === "progress") {
+        console.info("[judge:warm:progress]", lang, data.kind ?? "prepare", data.value ?? "", data.loadedBytes ?? "", data.totalBytes ?? "");
         onProgress?.({
           kind: data.kind ?? "prepare",
           value: data.value,
@@ -119,6 +127,7 @@ export function warmWorker(lang: Lang, onProgress?: (progress: WarmProgress) => 
       }
       if (data.type === "ready") {
         cleanup();
+        lastWarmedAt[lang] = Date.now();
         resolve();
         return;
       }
@@ -192,13 +201,15 @@ function requestWorker<T>(
       };
 
       const onMessage = (event: MessageEvent) => {
-        const data = event.data as { type?: string };
+        const data = event.data as { type?: string; result?: T };
         if (data.type !== payload.expect) return;
         if (settled) return;
         settled = true;
         cleanup();
         slot.busy = null;
-        resolve(data as unknown as T);
+        // 'result' replies carry the payload under `result`; other reply types
+        // (prepared, compile-result) ARE the payload.
+        resolve(payload.expect === "result" ? (data.result as T) : (data as unknown as T));
       };
 
       const onError = () => {

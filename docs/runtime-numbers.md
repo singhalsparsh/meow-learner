@@ -85,6 +85,15 @@ All runs use the same worker; compile+run is one `createCompiler(lang).run(code,
 - The judge caches the toolchain downloads in the Cache API (service worker registered in production builds) so a later offline Run works with cached toolchains.
 - `navigator.connection?.saveData` is honoured: the setup card skips eager download hints and shows the one-time cost plainly.
 
+## Phase 2B final — C/C++ judge shipped, Python removed
+
+- **Python removed from the judge** in this build (unverified under the prod bundle after multiple integration attempts; the runtime code stays in `src/lib/runtime` and `public/workers/python.worker.mjs`, but the UI offers C and C++ only). Documented deviation from the original B7 "Python unaffected" item — asked by the user as "if the python is faulty remove it".
+- **Workers are now static files under `public/workers/`** (`clang.worker.js` classic + `clang-toolchain.global.js` IIFE; Python ESM worker kept but unused). No Turbopack worker bundling, no `.ts` media assets, one code path in dev and prod.
+- **Bug fixed — every C/C++ test mis-verdicting RTE with NaN timings:** `requestWorker` resolved the wrapper `{type:'result', result}` instead of `result`, so `stdout`/`exitCode`/`runMs` were `undefined` → verdict RTE and `NaN` in the timing footer. Now resolves `data.result`.
+- **Bug fixed — C compiled as C++:** the raw toolchain wants clang's `compilerLanguage` token (`'C'`/`'CPP'`); passing `'c'` made `-std=gnu17` invalid.
+- **Comparator NaN/±Inf hardening:** float mode now treats `NaN`==`NaN` (never a number), same-signed infinities only, `-0`==`+0`, and parses `nan`/`inf`/`-inf` token forms. Unit-tested.
+- Acceptances on the production build: `pnpm typecheck/lint/test/build` green (0/0/56/0), boundary + content green, `tests/e2e/judge.spec.ts` passes in 10.3 s — C++ 6/6 and C 6/6 on Submit, hidden-test leak checks, attempts counter 2. Measured: first C++ cold compile ~13 s (includes asset load; warm recompile ~3 s on cached assets), each run 2–10 ms, all verdicts AC (no TLE, no RTE).
+
 ## Phase 2 revision — Defects 1 & 2
 
 ### Defect 1: compile charged to the run budget

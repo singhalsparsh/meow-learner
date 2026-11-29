@@ -43,5 +43,22 @@ describe("comparator", () => {
       expect(compareOutput("1.000001", "1.0", "float")).toBe(true);
       expect(compareOutput("1.000002", "1.0", "float")).toBe(false);
     });
+
+    it("NaN equals NaN, never a number (no false RTE/WA)", () => {
+      expect(compareOutput("nan", "nan", "float")).toBe(true);
+      expect(compareOutput("NaN", "nan", "float")).toBe(true);
+      expect(compareOutput("nan", "1.0", "float")).toBe(false);
+      expect(compareOutput("1.0", "nan", "float")).toBe(false);
+    });
+
+    it("±Infinity equals only the same-signed infinity", () => {
+      expect(compareOutput("inf", "inf", "float")).toBe(true);
+      expect(compareOutput("-inf", "-inf", "float")).toBe(true);
+      expect(compareOutput("inf", "-inf", "float")).toBe(false);
+    });
+
+    it("-0 equals +0", () => {
+      expect(compareOutput("-0", "0", "float")).toBe(true);
+    });
   });
 });

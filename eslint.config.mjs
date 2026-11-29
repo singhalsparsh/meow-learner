@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Vendored runtime assets (copied from node_modules) + gitignored scratch.
     "public/clang/**",
     "public/pyodide/**",
+    "public/wasm/**",
+    "public/workers/**",
     "spike/**",
   ]),
 ]);
