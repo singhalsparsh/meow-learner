@@ -43,6 +43,7 @@ function coerceQuestion(rawValue: unknown): Record<string, unknown> {
       input: str(last?.input),
       expected: str(last?.expected),
       hidden: true,
+      explain: undefined,
     });
   }
 
