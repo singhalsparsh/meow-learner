@@ -89,7 +89,10 @@ export function TutorPane({ question }: { question: Question }) {
   const codeExcerpt = snapshot.source.split("\n").slice(0, 40).join("\n");
 
   const respondWithModel = async (text: string) => {
-    const codeAsk = /write .*code|write solution|solution please|give me (the )?code|show (me )?(the )?code|code please/i.test(text);
+    const codeAsk =
+      /(?:write|give|show|need|want|ask).{0,14}(?:solution|code)|^solution(?: please)?$|^code(?: please)?$/i.test(
+        text,
+      );
     if (codeAsk) {
       if (!revealed) {
         setRevealed(true);
