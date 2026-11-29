@@ -13,7 +13,7 @@ import { SYSTEM_PROMPT, OUTPUT_LIMITS } from "@/lib/tutor/prompts";
 import { ensureEngine, EngineUnavailable, type LLMChatMessage } from "@/lib/llm/engine";
 
 type Stage = "preflight" | "setup" | "voicetest" | "lang" | "mic" | "teaching" | "approach" | "live";
-type VoiceChoice = "local" | "google" | "text";
+type VoiceChoice = "local" | "google" | "indian" | "text";
 
 interface SpeechRecognitionLike {
   continuous: boolean;
@@ -51,6 +51,13 @@ function pickVoice(choice: VoiceChoice): SpeechSynthesisVoice | null {
   if (choice === "google") {
     return (
       voices.find((v) => !v.localService && v.name.includes("Google") && isEnglish(v)) ??
+      voices.find((v) => isEnglish(v)) ??
+      null
+    );
+  }
+  if (choice === "indian") {
+    return (
+      voices.find((v) => v.lang.toLowerCase().startsWith("en-in")) ??
       voices.find((v) => isEnglish(v)) ??
       null
     );
@@ -138,6 +145,8 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
   const keepLiveRef = useRef(true);
   const lastSpeechAtRef = useRef(0);
   const hintRef = useRef(0);
+  const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(false);
 
   const startTeaching = async () => {
     setStage("teaching");
@@ -240,6 +249,20 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
     }
   };
 
+  const toggleMute = () => {
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    setMuted(next);
+    if (next) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      cancelSpeech();
+    } else {
+      recognitionRef.current?.start();
+      setListening(true);
+    }
+  };
+
   const chatResponse = async (text: string) => {
     try {
       const engine = await ensureEngine();
@@ -301,7 +324,7 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
     };
 
     const restart = () => {
-      if (!keepLiveRef.current) return;
+      if (!keepLiveRef.current || mutedRef.current) return;
       window.setTimeout(() => {
         try {
           recognition.start();
@@ -404,6 +427,10 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
                   <button onClick={() => { setVoice("google"); setStage("voicetest"); }} className="w-full rounded-xl border border-border bg-surface-2 p-3 text-left hover:bg-surface">
                     <div className="text-sm font-medium text-foreground">Google voices</div>
                     <div className="text-[11px] text-muted-foreground">~0 MB · needs internet</div>
+                  </button>
+                  <button onClick={() => { setVoice("indian"); setStage("voicetest"); }} className="w-full rounded-xl border border-border bg-surface-2 p-3 text-left hover:bg-surface">
+                    <div className="text-sm font-medium text-foreground">English (Indian) voice</div>
+                    <div className="text-[11px] text-muted-foreground">prefers en-IN voices if available</div>
                   </button>
                   <button onClick={() => { setVoice("text"); setStage("voicetest"); }} className="w-full rounded-xl border border-border bg-surface-2 p-3 text-left hover:bg-surface">
                     <div className="text-sm font-medium text-foreground">Text only</div>
@@ -517,8 +544,14 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
                 <div className="flex items-center gap-2">
                   <span className={"size-2 rounded-full " + (listening ? "animate-pulse bg-success" : "bg-muted")} />
                   <span className="text-xs text-muted-foreground">
-                    {listening ? "listening… speak anytime" : "microphone off — type below"}
+                    {muted ? "microphone muted — type below" : listening ? "listening… speak anytime" : "microphone off — type below"}
                   </span>
+                  <button
+                    onClick={toggleMute}
+                    className="ml-auto rounded-lg border border-border px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-surface-2"
+                  >
+                    {muted ? "🔇 Unmute" : "🎙 Mute"}
+                  </button>
                 </div>
                 <div className="mt-3 max-h-64 space-y-2 overflow-y-auto">
                   {liveLog.map((entry, i) => (

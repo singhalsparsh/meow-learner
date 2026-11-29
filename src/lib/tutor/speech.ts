@@ -5,12 +5,41 @@
 
 const DIGIT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 
+const ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const TEENS = ["ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+
+function numberWords(n: number): string {
+  if (!Number.isFinite(n) || n < 0 || n > 999999) return String(n);
+  if (n < 10) return ONES[n] ?? String(n);
+  if (n < 20) return TEENS[n - 10] ?? String(n);
+  if (n < 100) {
+    const t = Math.floor(n / 10);
+    const o = n % 10;
+    return TENS[t] + (o ? " " + ONES[o] : "");
+  }
+  if (n < 1000) {
+    const h = Math.floor(n / 100);
+    const rest = n % 100;
+    return ONES[h] + " hundred" + (rest ? " " + numberWords(rest) : "");
+  }
+  const thousands = Math.floor(n / 1000);
+  const rest = n % 1000;
+  return numberWords(thousands) + " thousand" + (rest ? " " + numberWords(rest) : "");
+}
+
 export function speakable(text: string): string {
   return text
-    .replace(/\n/g, " ")
-    .replace(/\d+/g, (digits) =>
-      digits.split("").map((d) => DIGIT_WORDS[Number(d)] ?? d).join(" "),
-    )
+    .replace(/\n+/g, " . ")
+    .replace(/(\d)\1{3,}/g, (match) => {
+      const digit = Number(match[0]);
+      return `${match.length} ${DIGIT_WORDS[digit] ?? match[0]}s`;
+    })
+    .replace(/\d+/g, (digits) => {
+      const n = Number(digits);
+      if (Number.isSafeInteger(n)) return numberWords(n);
+      return digits.split("").map((d) => DIGIT_WORDS[Number(d)] ?? d).join(" ");
+    })
     .replace(/([“”"',().;:!?])/g, " $1 ")
     .replace(/\s+/g, " ")
     .trim();
