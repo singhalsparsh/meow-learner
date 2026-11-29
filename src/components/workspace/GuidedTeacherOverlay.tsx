@@ -121,11 +121,29 @@ function buildLesson(question: Question): LessonSegment[] {
 }
 
 export function GuidedTeacherOverlayHost({ question }: { question: Question }) {
-  const [done, setDone] = useState(false);
-  if (question.voiceReady && !done) {
-    return <GuidedTeacherOverlay question={question} onDone={() => setDone(true)} />;
-  }
-  return null;
+  const storageKey = `mow.guided.done.${question.slug}`;
+  const [done, setDone] = useState(() => {
+    if (!question.voiceReady) return true;
+    try {
+      return window.localStorage.getItem(storageKey) === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  if (done) return null;
+
+  return (
+    <GuidedTeacherOverlay
+      question={question}
+      onDone={() => {
+        try {
+          window.localStorage.setItem(storageKey, "1");
+        } catch { /* ignore */ }
+        setDone(true);
+      }}
+    />
+  );
 }
 
 export function GuidedTeacherOverlay({ question, onDone }: { question: Question; onDone: () => void }) {
@@ -469,6 +487,7 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
                         try {
                           window.localStorage.setItem(`mow.learn.lang.${question.slug}`, lang);
                           window.localStorage.setItem(`mow.learn.starterMode.${question.slug}`, mode);
+                          window.localStorage.setItem(`mow.guided.locked.${question.slug}`, "1");
                         } catch { /* ignore */ }
                         setStage("mic");
                       }}

@@ -63,6 +63,13 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
   const proposal = useJudgeStore((state) => state.proposal);
   const resolveProposal = useJudgeStore((state) => state.resolveProposal);
   const requestTutorSelection = useSessionStore((state) => state.requestTutorSelection);
+  const [guidedLocked] = useState(() => {
+    try {
+      return window.localStorage.getItem(`mow.guided.locked.${question.slug}`) === "1";
+    } catch {
+      return false;
+    }
+  });
 
   // Publish the current language+source+starter mode to the judge store
   // (Run/Submit buttons live in the title row; Mochi reads mode for solutions).
@@ -186,60 +193,72 @@ export function EditorPane({ question, fullscreen, onToggleFullscreen }: EditorP
     <div className="flex h-full min-h-0 flex-col">
       {/* Editor toolbar */}
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
-        <div
-          role="group"
-          aria-label="Language"
-          className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-surface-2 p-0.5"
-        >
-          {LANGS.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              aria-pressed={lang === entry.id}
-              onClick={() => {
-                flushSave();
-                setLang(entry.id);
-              }}
-              className={
-                "rounded-md px-2.5 py-1 text-xs transition-colors " +
-                (lang === entry.id
-                  ? "bg-accent/15 text-foreground"
-                  : "text-muted-foreground hover:text-foreground")
-              }
-            >
-              {entry.label}
-            </button>
-          ))}
-        </div>
+        {guidedLocked ? (
+          <span className="rounded-md bg-surface-2 px-2.5 py-1 text-xs font-medium text-foreground">
+            {activeLang.label}
+          </span>
+        ) : (
+          <div
+            role="group"
+            aria-label="Language"
+            className="inline-flex items-center gap-0.5 rounded-lg border border-border bg-surface-2 p-0.5"
+          >
+            {LANGS.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                aria-pressed={lang === entry.id}
+                onClick={() => {
+                  flushSave();
+                  setLang(entry.id);
+                }}
+                className={
+                  "rounded-md px-2.5 py-1 text-xs transition-colors " +
+                  (lang === entry.id
+                    ? "bg-accent/15 text-foreground"
+                    : "text-muted-foreground hover:text-foreground")
+                }
+              >
+                {entry.label}
+              </button>
+            ))}
+          </div>
+        )}
         <span className="font-mono text-xs text-muted-foreground" title={`${starterMode === "raw" ? "Raw (from scratch)" : "LeetCode-style"} draft`}>
           {starterMode === "raw" ? `scratch.${activeLang.ext}` : activeLang.filename}
         </span>
 
-        <div
-          className="ml-2 flex items-center gap-0.5 rounded-lg border border-border bg-surface-2 p-0.5"
-          role="group"
-          aria-label="Starter version"
-        >
-          {STARTER_MODES.map((mode) => (
-            <button
-              key={mode.id}
-              type="button"
-              aria-pressed={starterMode === mode.id}
-              onClick={() => {
-                flushSave();
-                setStarterMode(mode.id);
-              }}
-              className={
-                "rounded-md px-2.5 py-1 text-xs transition-colors " +
-                (starterMode === mode.id
-                  ? "bg-accent/15 text-foreground"
-                  : "text-muted-foreground hover:text-foreground")
-              }
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
+        {guidedLocked ? (
+          <span className="ml-2 rounded-md bg-surface-2 px-2.5 py-1 text-xs font-medium text-foreground">
+            {starterMode === "raw" ? "Raw" : "LeetCode"}
+          </span>
+        ) : (
+          <div
+            className="ml-2 flex items-center gap-0.5 rounded-lg border border-border bg-surface-2 p-0.5"
+            role="group"
+            aria-label="Starter version"
+          >
+            {STARTER_MODES.map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                aria-pressed={starterMode === mode.id}
+                onClick={() => {
+                  flushSave();
+                  setStarterMode(mode.id);
+                }}
+                className={
+                  "rounded-md px-2.5 py-1 text-xs transition-colors " +
+                  (starterMode === mode.id
+                    ? "bg-accent/15 text-foreground"
+                    : "text-muted-foreground hover:text-foreground")
+                }
+              >
+                {mode.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="ml-auto flex items-center gap-1">
           <span className="mr-1 flex items-center gap-1.5 text-xs text-muted-foreground" role="status">

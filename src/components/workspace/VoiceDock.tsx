@@ -30,6 +30,35 @@ function speak(text: string): Promise<void> {
   });
 }
 
+interface RecLike {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  start(): void;
+  stop(): void;
+  abort(): void;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+}
+
+function createRec(onTranscript: (text: string) => void): RecLike | null {
+  const w = window as unknown as { SpeechRecognition?: new () => RecLike };
+  if (!w.SpeechRecognition) return null;
+  const rec = new w.SpeechRecognition();
+  rec.continuous = true;
+  rec.interimResults = false;
+  rec.lang = "en-US";
+  rec.onresult = (event) => {
+    const last = event.results[event.results.length - 1];
+    const transcript = last?.[0]?.transcript?.trim() ?? "";
+    if (transcript) onTranscript(transcript);
+  };
+  rec.onerror = () => undefined;
+  rec.onend = () => undefined;
+  return rec;
+}
+
 export function VoiceDock({ question }: { question: Question }) {
   const [open, setOpen] = useState(true);
   const [input, setInput] = useState("");
@@ -37,6 +66,9 @@ export function VoiceDock({ question }: { question: Question }) {
   const [speaking, setSpeaking] = useState(false);
   const [log, setLog] = useState<Array<{ who: "user" | "mochi"; text: string }>>([]);
   const [level, setLevel] = useState(0);
+  const recRef = useRef<RecLike | null>(null);
+  const [listening, setListening] = useState(false);
+  const [muted, setMuted] = useState(false);
   const launch = useJudgeStore((s) => s.launch);
   const outcomes = useJudgeStore((s) => s.outcomes);
   const judgeMode = useJudgeStore((s) => s.mode);
@@ -131,6 +163,45 @@ export function VoiceDock({ question }: { question: Question }) {
     );
   }, [outcomes, judgeMode]);
 
+  // Voice input (optional) — start listening when available.
+  useEffect(() => {
+    const rec = createRec(async (text) => {
+      setLog((l) => [...l, { who: "user", text }]);
+      if (busy) return;
+      setBusy(true);
+      try {
+        await respond(text);
+      } finally {
+        setBusy(false);
+      }
+    });
+    if (!rec) return;
+    recRef.current = rec;
+    try {
+      rec.start();
+      setListening(true);
+    } catch {
+      setListening(false);
+    }
+    return () => rec.abort();
+  }, []);
+
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    if (next) {
+      recRef.current?.stop();
+      setListening(false);
+    } else {
+      try {
+        recRef.current?.start();
+        setListening(true);
+      } catch {
+        setListening(false);
+      }
+    }
+  };
+
   // Spontaneous comprehension questions while coding.
   useEffect(() => {
     let index = 0;
@@ -181,6 +252,10 @@ export function VoiceDock({ question }: { question: Question }) {
             <style>{`@keyframes mochi-wave { from { height: 3px; } to { height: 14px; } }`}</style>
           </span>
         )}
+        <span className={"size-2 rounded-full " + (listening ? "animate-pulse bg-success" : "bg-muted")} title={listening ? "listening" : "mic off"} />
+        <button onClick={toggleMute} className="rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground" title={muted ? "Unmute mic" : "Mute mic"}>
+          {muted ? "🔇" : "🎙"}
+        </button>
         <button onClick={() => setOpen(false)} className="ml-auto rounded-md px-2 text-xs text-muted-foreground hover:text-foreground">
           ✕
         </button>
