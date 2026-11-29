@@ -8,7 +8,9 @@ import { z } from "zod";
 const EnvSchema = z.object({
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: z.string().min(1),
   CLERK_SECRET_KEY: z.string().min(1),
-  CLERK_WEBHOOK_SECRET: z.string().min(1),
+  // Optional on purpose: the app must boot without it, and the webhook route
+  // fails CLOSED at request time (svix verification rejects) — never here.
+  CLERK_WEBHOOK_SECRET: z.string().optional(),
   DATABASE_URL: z
     .string()
     .min(1)
