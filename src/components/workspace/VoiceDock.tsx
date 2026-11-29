@@ -193,7 +193,7 @@ export function VoiceDock({ question }: { question: Question }) {
           return;
         case "question": {
           const frame = question.statement.markdown.split("\n")[0] ?? "";
-          const constraints = question.constraints.slice(0, 2).join(" ");
+          const constraints = (question.constraints ?? []).slice(0, 2).join(" ");
           await say(`Here's the whole question: ${frame}. Keep in mind: ${constraints}.`);
           return;
         }

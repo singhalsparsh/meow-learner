@@ -73,7 +73,7 @@ export function LearnList({ questions }: { questions: Question[] }) {
                   {question.title}
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {question.topics.join(" · ")}
+                  {(question.topics ?? []).join(" · ")}
                 </p>
                 <div className="mt-4">
                   <StatusChip status={status} />

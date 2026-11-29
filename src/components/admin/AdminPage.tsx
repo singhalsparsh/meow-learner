@@ -803,7 +803,7 @@ function QuestionPreview({ question }: { question: QuestionDraft }) {
         <h2 className="text-base font-semibold text-foreground">{question.title || "Untitled"}</h2>
         <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] uppercase text-muted-foreground">{question.difficulty}</span>
       </div>
-      {question.topics.length > 0 && <p className="mt-1 text-xs text-muted-foreground">topics: {question.topics.join(", ")}</p>}
+      {(question.topics ?? []).length > 0 && <p className="mt-1 text-xs text-muted-foreground">topics: {(question.topics ?? []).join(", ")}</p>}
       <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">{question.statement.markdown}</p>
       {(question.statement.inputFormat || question.statement.outputFormat) && (
         <div className="mt-3 rounded-lg bg-surface-2 p-3 text-xs text-muted-foreground">
@@ -811,7 +811,7 @@ function QuestionPreview({ question }: { question: QuestionDraft }) {
           {question.statement.outputFormat && <div className="mt-1">{question.statement.outputFormat}</div>}
         </div>
       )}
-      {question.constraints.length > 0 && <p className="mt-2 text-xs text-muted-foreground">constraints: {question.constraints.join("; ")}</p>}
+      {(question.constraints ?? []).length > 0 && <p className="mt-2 text-xs text-muted-foreground">constraints: {(question.constraints ?? []).join("; ")}</p>}
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {question.statement.examples.map((ex, i) => (
           <div key={i} className="rounded-lg border border-border p-3">

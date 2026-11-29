@@ -110,7 +110,7 @@ function buildLesson(question: Question): LessonSegment[] {
   segments.push({ title: "The problem", text: byId("frame") });
   segments.push({ title: "Key words", text: byId("terms") });
   segments.push({ title: "What you get and what to return", text: `${format("inputFormat")} ${format("outputFormat")}`.trim() });
-  segments.push({ title: "The rules", text: `Keep these constraints in mind: ${question.constraints.join(" ")}` });
+  segments.push({ title: "The rules", text: `Keep these constraints in mind: ${(question.constraints ?? []).join(" ")}` });
   segments.push({ title: "Example", text: byId("example") });
   for (let i = 1; i < question.statement.examples.length; i++) {
     const ex = question.statement.examples[i]!;
@@ -170,7 +170,7 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
   };
 
   const verifyApproach = async (text: string) => {
-    const bullets = question.solution.approachBullets.join(" ").toLowerCase();
+    const bullets = (question.solution.approachBullets ?? []).join(" ").toLowerCase();
     const tokens = text.toLowerCase().split(/\W+/).filter((t) => t.length > 3);
     const hits = tokens.filter((t) => bullets.includes(t)).length;
     if (text.trim().length < 12 || hits === 0) {
