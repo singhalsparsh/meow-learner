@@ -1,24 +1,25 @@
 /**
- * Phase-boundary checker. Fails by design once a later phase lands — e.g. it
- * will trip the moment Phase 2 adds the editor/judge packages — so it is a
- * script, not a unit test, and is deliberately kept OUT of the vitest suite
- * (which must stay green forever).
+ * Phase-boundary checker.
  *
- * TODO(phase-2): extend the forbidden list with whatever packages Phase 2
- * legitimately introduces once this check is expected to start failing.
+ * Phase 2 allowlist: `codemirror`, `pyodide`, `clang` are legal ONLY under
+ * `src/components/editor/**` and `src/lib/runtime/**`. `web-llm`,
+ * `speechSynthesis`, `SpeechRecognition`, and `monaco` stay forbidden
+ * everywhere (they belong to later phases and must not sneak in early).
+ *
+ * This is a script, not a unit test — the vitest suite stays green forever.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-const FORBIDDEN = [
-  "codemirror",
-  "monaco",
-  "pyodide",
-  "web-llm",
-  "clang",
-  "speechSynthesis",
-  "SpeechRecognition",
+const ALLOWED_DIRS = [
+  path.join("src", "components", "editor"),
+  path.join("src", "lib", "runtime"),
+  path.join("src", "types"), // ambient declaration for the clang-wasm module
 ];
+
+const ALLOWED_TOKENS = ["codemirror", "pyodide", "clang"];
+
+const FORBIDDEN_EVERYWHERE = ["monaco", "web-llm", "speechSynthesis", "SpeechRecognition"];
 
 const SRC = path.join(process.cwd(), "src");
 
@@ -34,15 +35,28 @@ function walk(dir: string, files: string[] = []): string[] {
   return files;
 }
 
+function isAllowed(file: string): boolean {
+  return ALLOWED_DIRS.some((dir) => file.startsWith(path.join(process.cwd(), dir)));
+}
+
 const files = walk(SRC);
 const violations: string[] = [];
 
 for (const file of files) {
   const text = readFileSync(file, "utf8");
   const rel = path.relative(process.cwd(), file);
-  for (const token of FORBIDDEN) {
+
+  for (const token of FORBIDDEN_EVERYWHERE) {
     if (text.includes(token)) {
-      violations.push(`${rel} contains "${token}"`);
+      violations.push(`${rel} contains forbidden "${token}"`);
+    }
+  }
+
+  if (!isAllowed(file)) {
+    for (const token of ALLOWED_TOKENS) {
+      if (text.includes(token)) {
+        violations.push(`${rel} contains "${token}" outside editor/runtime — move it or tag the phase`);
+      }
     }
   }
 }
