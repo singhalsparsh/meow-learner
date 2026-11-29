@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { runTests } from "@/lib/runtime/judge";
 import { ensurePrepared, warmWorker, markCompileDirty } from "@/lib/runtime/worker-runtime";
+import { prepareSource } from "@/lib/runtime/normalize";
 import { recordRunAttempt } from "@/lib/runtime/record-attempt";
 import { SOURCE_CAP_BYTES } from "@/lib/runtime/types";
 import type { Question } from "@/lib/content/schema";
@@ -86,6 +87,8 @@ export const useJudgeStore = create<JudgeState>((set, get) => ({
       return;
     }
 
+    const source = prepareSource(lang, snapshot.source);
+
     const wallStart = Date.now();
     set({
       status: "warming",
@@ -119,16 +122,16 @@ export const useJudgeStore = create<JudgeState>((set, get) => ({
       let prepared;
       if (lang !== "python") {
         set({ status: "compiling" });
-        prepared = await ensurePrepared(lang, snapshot.source);
+        prepared = await ensurePrepared(lang, source);
         compileMs = prepared.compileMs;
       } else {
-        prepared = await ensurePrepared(lang, snapshot.source);
+        prepared = await ensurePrepared(lang, source);
         compileMs = 0;
       }
 
       set({ status: "running" });
 
-      const outcomes = await runTests(question, lang, snapshot.source, {
+      const outcomes = await runTests(question, lang, source, {
         all: mode === "submit",
         visibleOnly: mode === "run",
         prepared,
