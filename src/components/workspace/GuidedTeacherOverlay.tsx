@@ -7,7 +7,7 @@ import { buildColdOpen, type ColdOpenBeat } from "@/lib/tutor/cold-open";
 import { matchVoiceCommand, type VoiceCommand } from "@/lib/tutor/voice-commands";
 import { markDelivered } from "@/lib/tutor/session-resume";
 import { hintCard, nextHintLevel } from "@/lib/tutor/hints";
-import { safeSpoken } from "@/lib/tutor/speech";
+import { isFiller, safeSpoken } from "@/lib/tutor/speech";
 import { assembleContext } from "@/lib/tutor/context";
 import { SYSTEM_PROMPT, OUTPUT_LIMITS } from "@/lib/tutor/prompts";
 import { ensureEngine, EngineUnavailable, type LLMChatMessage } from "@/lib/llm/engine";
@@ -323,7 +323,7 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
       lastSpeechAtRef.current = Date.now();
       const last = event.results[event.results.length - 1];
       const transcript = last?.[0]?.transcript?.trim() ?? "";
-      if (!transcript) return;
+      if (!transcript || isFiller(transcript)) return;
       setLiveLog((l) => [...l, { who: "user", text: transcript }]);
       void (async () => {
         if (busyRef.current) return;

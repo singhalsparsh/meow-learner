@@ -45,6 +45,16 @@ export function speakable(text: string): string {
     .trim();
 }
 
+const FILLER_RE =
+  /^(?:uh|um|hmm|hmmm|erm|er|like|okay|ok|well|so|aah|mhm|mmm|huh|i mean|you know|basically|actually|let me think)[\s,.!?]*$/i;
+
+export function isFiller(text: string): boolean {
+  const t = text.trim();
+  if (!t) return true;
+  if (FILLER_RE.test(t)) return true;
+  return t.split(/\s+/).length < 3;
+}
+
 export function looksLikeCode(text: string): boolean {
   const fences = (text.match(/```/g) ?? []).length;
   if (fences >= 2) return true;

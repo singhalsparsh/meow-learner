@@ -5,7 +5,7 @@ import { Mochi } from "@/components/mascot/Mochi";
 import type { Question } from "@/lib/content/schema";
 import { matchVoiceCommand } from "@/lib/tutor/voice-commands";
 import { hintCard, nextHintLevel } from "@/lib/tutor/hints";
-import { safeSpoken } from "@/lib/tutor/speech";
+import { isFiller, safeSpoken } from "@/lib/tutor/speech";
 import { ensureEngine, EngineUnavailable, type LLMChatMessage } from "@/lib/llm/engine";
 import { useJudgeStore } from "@/stores/judge";
 import { ANON_USER_ID } from "@/lib/local/progress.repo";
@@ -245,7 +245,7 @@ export function VoiceDock({ question }: { question: Question }) {
 
   const acceptUser = (text: string) => {
     const t = text.trim();
-    if (!t) return;
+    if (!t || isFiller(t)) return;
     if (lastUserRef.current && lastUserRef.current.toLowerCase() === t.toLowerCase()) {
       void say("You said that already — I've got it.");
       return;
