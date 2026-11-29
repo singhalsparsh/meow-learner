@@ -39,8 +39,8 @@ export function assembleContext(input: TutorContextInput): string {
   // Visible test cases only — hidden tests never enter the context.
   const visibleTests = q.tests
     .filter((t) => !t.hidden)
-    .slice(0, 2)
-    .map((t) => `input: ${t.input.slice(0, 120)} → expected: ${t.expected.slice(0, 80)}`);
+    .slice(0, 1)
+    .map((t) => `input: ${t.input.slice(0, 90)} → expected: ${t.expected.slice(0, 60)}`);
   if (visibleTests.length > 0) {
     parts.push(`Visible tests:\n${visibleTests.join("\n")}`);
   }

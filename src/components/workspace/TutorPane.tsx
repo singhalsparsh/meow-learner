@@ -27,6 +27,8 @@ export function TutorPane({ question }: { question: Question }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [liveText, setLiveText] = useState("");
+  const [tokPerSec, setTokPerSec] = useState<number | null>(null);
+
   const [loadState, setLoadState] = useState<{
     phase: "idle" | "loading";
     progress: number;
@@ -95,12 +97,21 @@ export function TutorPane({ question }: { question: Question }) {
     const prompt = `${SYSTEM_PROMPT}\n\n${context}\n\nStudent: ${text}\nMochi:`;
 
     setLiveText("");
+    const started = performance.now();
+    let chars = 0;
     try {
       const reply = await engineRef.current.generate(
         [{ role: "user", content: prompt }] as LLMChatMessage[],
         { ...OUTPUT_LIMITS, stop: [...OUTPUT_LIMITS.stop] },
-        (delta) => setLiveText((t) => t + delta),
+        (delta) => {
+          chars += delta.length;
+          setLiveText((t) => t + delta);
+        },
       );
+      const elapsed = (performance.now() - started) / 1000;
+      if (elapsed > 0.05) {
+        setTokPerSec(Math.max(1, Math.ceil(chars / 4)) / elapsed);
+      }
       const guarded = guardReply(reply, [], revealed);
       pushAssistant(guarded.blocked ? (guarded.safeCard ?? SAFE_CARD) : reply.trim());
       setLiveText("");
@@ -163,7 +174,13 @@ export function TutorPane({ question }: { question: Question }) {
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">Mochi</p>
             <p className="truncate text-[11px] text-muted-foreground">
-              {engineReady ? "model ready" : mode === "llm" ? "loading model…" : "text-only mode"}
+              {engineReady
+                ? tokPerSec !== null
+                  ? `model ready · ${Math.round(tokPerSec)} tok/s`
+                  : "model ready"
+                : mode === "llm"
+                  ? "loading model…"
+                  : "text-only mode"}
             </p>
           </div>
           <span className="ml-auto flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[11px] text-muted-foreground">

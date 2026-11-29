@@ -96,10 +96,11 @@ function assertUpstreamOnly(entry: ModelEntry): void {
 
 function pickModelEntry(list: readonly ModelEntry[]): ModelEntry {
   const match =
+    list.find((m) => String(m.model ?? "").includes("SmolLM2-360M-Instruct-q4f16_1-MLC")) ??
     list.find((m) => String(m.model ?? "").includes("Qwen2.5-0.5B-Instruct-q4f16_1-MLC")) ??
     list.find((m) => String(m.model ?? "").includes("Qwen2.5-0.5B-Instruct"));
   if (match) return match;
-  throw new EngineUnavailable("No small Qwen2.5 model found in the web-llm manifest.");
+  throw new EngineUnavailable("No small instruct model found in the web-llm manifest.");
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => never): Promise<T> {
