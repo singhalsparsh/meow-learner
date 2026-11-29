@@ -124,11 +124,9 @@ export function TutorPane({ question }: { question: Question }) {
         text,
       );
     if (codeAsk) {
-      if (!revealed) {
-        setRevealed(true);
-        setConfirming(false);
-        revealSolution();
-      }
+      setRevealed(true);
+      setConfirming(false);
+      revealSolution();
       pushAssistant("Reference implementation sent to your editor.");
       return;
     }
@@ -198,6 +196,22 @@ export function TutorPane({ question }: { question: Question }) {
       }
     }
   };
+
+  const prevSlugRef = useRef(question.slug);
+  useEffect(() => {
+    if (prevSlugRef.current === question.slug) return;
+    prevSlugRef.current = question.slug;
+    window.setTimeout(() => {
+      setLevel(0);
+      setConfirming(false);
+      setRevealed(false);
+      setRevealedSource("");
+      setEnded(false);
+      setTurns([]);
+      setLiveText("");
+      liveRef.current = "";
+    }, 0);
+  }, [question.slug]);
 
   const handledSelectionRef = useRef<string | null>(null);
   useEffect(() => {
