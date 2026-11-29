@@ -35,6 +35,16 @@ export function assembleContext(input: TutorContextInput): string {
 
   parts.push(`Problem: ${q.title} — ${oneLine(q.statement.markdown)}`);
   parts.push(`Constraints: ${q.constraints.join("; ").slice(0, 300)}`);
+
+  // Visible test cases only — hidden tests never enter the context.
+  const visibleTests = q.tests
+    .filter((t) => !t.hidden)
+    .slice(0, 2)
+    .map((t) => `input: ${t.input.slice(0, 120)} → expected: ${t.expected.slice(0, 80)}`);
+  if (visibleTests.length > 0) {
+    parts.push(`Visible tests:\n${visibleTests.join("\n")}`);
+  }
+
   if (input.hintLevel > 0) {
     const hint = q.hints.find((h) => h.level === input.hintLevel);
     if (hint) parts.push(`Hint card (${input.hintLevel}/3): ${hint.text}`);

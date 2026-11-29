@@ -5,37 +5,28 @@ import { Mochi } from "@/components/mascot/Mochi";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Question } from "@/lib/content/schema";
 import { hintCard, MAX_HINT_LEVEL, nextHintLevel } from "@/lib/tutor/hints";
-import { route } from "@/lib/tutor/router";
-import { createSession, executeIntent, type TutorSession } from "@/lib/tutor/tools";
+import { assembleContext } from "@/lib/tutor/context";
 import { guardReply, SAFE_CARD } from "@/lib/tutor/leak-guard";
 import { SYSTEM_PROMPT, OUTPUT_LIMITS } from "@/lib/tutor/prompts";
 import { ensureEngine, EngineUnavailable, type EngineProgress, type LLMChatMessage } from "@/lib/llm/engine";
 import { detectDeviceProfile, persistMode, requestPersistentStorage, resolveDeviceTier, type TutorMode } from "@/lib/llm/deviceTier";
-
-const MODEL_INTENTS = new Set([
-  "chit_chat",
-  "user_asks_concept",
-  "user_asks_why",
-  "verdict_arrived",
-  "user_is_stuck",
-]);
+import { useJudgeStore } from "@/stores/judge";
 
 export function TutorPane({ question }: { question: Question }) {
   const [mode, setMode] = useState<TutorMode>(() => resolveDeviceTier().mode);
   const engineRef = useRef<Awaited<ReturnType<typeof ensureEngine>> | null>(null);
+  const [gpuAvailable] = useState(() => detectDeviceProfile().gpu);
 
   const [level, setLevel] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [ended, setEnded] = useState(false);
+  const [engineReady, setEngineReady] = useState(false);
+  const [engineError, setEngineError] = useState<string | null>(null);
   const [turns, setTurns] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [liveText, setLiveText] = useState("");
-  const [engineError, setEngineError] = useState<string | null>(null);
-  const [engineReady, setEngineReady] = useState(false);
-  const [gpuAvailable] = useState(() => detectDeviceProfile().gpu);
-
   const [loadState, setLoadState] = useState<{
     phase: "idle" | "loading";
     progress: number;
@@ -43,6 +34,14 @@ export function TutorPane({ question }: { question: Question }) {
     totalBytes: number;
     speedBps: number;
   }>({ phase: "idle", progress: 0, loadedBytes: 0, totalBytes: 0, speedBps: 0 });
+
+  const snapshot = useJudgeStore((s) => s.snapshot);
+  const outcomes = useJudgeStore((s) => s.outcomes);
+  const lastOutcome = outcomes.length > 0 ? outcomes[outcomes.length - 1]! : null;
+
+  const pushAssistant = (content: string) => {
+    setTurns((t) => [...t, { role: "assistant", content }]);
+  };
 
   const wake = async () => {
     setBusy(true);
@@ -71,84 +70,70 @@ export function TutorPane({ question }: { question: Question }) {
     }
   };
 
-  const fallbackStatic = () => {
-    persistMode("static");
-    setMode("static");
-  };
+  const codeExcerpt = snapshot.source.split("\n").slice(0, 40).join("\n");
 
-  const pushAssistant = (content: string) => {
-    setTurns((t) => [...t, { role: "assistant", content }]);
-  };
-
-  const handleIntent = async (text: string, session: TutorSession) => {
-    const decision = route({
-      question,
-      userText: text,
-      hintLevel: session.hintLevel,
-      stuckMs: 0,
-      verdict: null,
-      isFirstTurn: turns.length === 0 && session.hintLevel === 0,
-    });
-
-    if (MODEL_INTENTS.has(decision.intent) && mode === "llm") {
+  const respondWithModel = async (text: string) => {
+    if (!engineRef.current) {
       try {
-        if (!engineRef.current) engineRef.current = await ensureEngine();
-        // Fast path: chat/concept turns don't need the full problem context —
-        // a short persona + last two turns keeps prefill small (much faster
-        // first token).
-        const recent = turns
-          .slice(-2)
-          .map((t) => `${t.role === "user" ? "Student" : "Mochi"}: ${t.content}`)
-          .join("\n");
-        const prompt = `${SYSTEM_PROMPT}\n\n${recent}\nStudent: ${text}\nMochi:`;
-        setLiveText("");
-        const reply = await engineRef.current.generate(
-          [{ role: "user", content: prompt }] as LLMChatMessage[],
-          { ...OUTPUT_LIMITS, stop: [...OUTPUT_LIMITS.stop] },
-          (delta) => setLiveText((t) => t + delta),
-        );
-        const guarded = guardReply(reply, [], revealed);
-        pushAssistant(guarded.blocked ? (guarded.safeCard ?? SAFE_CARD) : reply.trim());
-        setLiveText("");
-        return;
+        engineRef.current = await ensureEngine();
       } catch (error) {
-        setLiveText("");
-        if (error instanceof EngineUnavailable) fallbackStatic();
-        // fall through to deterministic tool
+        setEngineError(error instanceof EngineUnavailable ? error.message : String(error));
+        pushAssistant(`Model not loaded — tap "Wake Mochi" to enable AI replies.`);
+        return;
       }
     }
 
-    const result = executeIntent(decision.intent, {
+    const context = assembleContext({
       question,
-      session,
-      verdict: null,
-      userText: text,
-      lang: "cpp",
+      hintLevel: level,
+      lastTurns: turns.slice(-2),
+      codeExcerpt,
+      verdict: lastOutcome
+        ? { verdict: lastOutcome.result.verdict, testId: lastOutcome.testId }
+        : null,
     });
-    setLevel(result.session.hintLevel);
-    pushAssistant(result.reply);
-    if (result.card === "confirm-solution") setConfirming(true);
-    if (result.card === "solution") setRevealed(true);
-    if (result.card === "end") setEnded(true);
+    const prompt = `${SYSTEM_PROMPT}\n\n${context}\n\nStudent: ${text}\nMochi:`;
+
+    setLiveText("");
+    try {
+      const reply = await engineRef.current.generate(
+        [{ role: "user", content: prompt }] as LLMChatMessage[],
+        { ...OUTPUT_LIMITS, stop: [...OUTPUT_LIMITS.stop] },
+        (delta) => setLiveText((t) => t + delta),
+      );
+      const guarded = guardReply(reply, [], revealed);
+      pushAssistant(guarded.blocked ? (guarded.safeCard ?? SAFE_CARD) : reply.trim());
+      setLiveText("");
+    } catch (error) {
+      setLiveText("");
+      if (error instanceof EngineUnavailable) {
+        setEngineError(error.message);
+        pushAssistant(`Model not loaded — tap "Wake Mochi" to enable AI replies.`);
+      } else {
+        pushAssistant(`Something went wrong: ${String(error)}`);
+      }
+    }
   };
 
   const send = async () => {
     const text = draft.trim();
-    if (!text || busy || ended) return;
+    if (!text || busy || ended || !engineReady) return;
     setDraft("");
     setTurns((t) => [...t, { role: "user", content: text }]);
     setBusy(true);
     try {
-      await handleIntent(text, { ...createSession(), hintLevel: level, revealConfirmed: revealed });
+      await respondWithModel(text);
     } finally {
       setBusy(false);
     }
   };
 
-  const nextHint = async () => {
+  const nextHint = () => {
+    if (ended) return;
     const next = nextHintLevel(level);
-    await handleIntent("i need a hint", { ...createSession(), hintLevel: level, revealConfirmed: revealed });
-    setLevel((l) => Math.max(l, next));
+    setLevel(next);
+    const text = hintCard(question, next);
+    pushAssistant(text ?? "That’s all the hints I have — try the next step on your own.");
   };
 
   const askReveal = () => {
@@ -182,7 +167,13 @@ export function TutorPane({ question }: { question: Question }) {
             </p>
           </div>
           <span className="ml-auto flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[11px] text-muted-foreground">
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-muted" />
+            <span
+              aria-hidden="true"
+              className={
+                "size-1.5 rounded-full " +
+                (engineReady ? "bg-success" : mode === "llm" ? "bg-accent" : "bg-muted")
+              }
+            />
             {revealed ? "solution shown" : ended ? "ended" : `hint ${level} of ${MAX_HINT_LEVEL}`}
           </span>
         </header>
@@ -227,19 +218,17 @@ export function TutorPane({ question }: { question: Question }) {
                   {loadState.totalBytes > 0 ? ` of ${(loadState.totalBytes / 1048576).toFixed(1)} MB` : ""}
                 </div>
               )}
-              {engineError && (
-                <p className="mt-2 text-xs text-accent">{engineError}</p>
-              )}
+              {engineError && <p className="mt-2 text-xs text-accent">{engineError}</p>}
             </div>
           )}
 
-          {mode === "static" && (
+          {engineReady && !gpuAvailable && (
             <div className="mb-3 rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
-              Mochi is in text-only mode — the hint ladder works fully offline.
+              WebGPU not detected — running on CPU (slow). Enable WebGPU in your browser for fast replies.
             </div>
           )}
 
-          {busy && mode === "llm" && (
+          {busy && (
             <div className="mb-2 flex items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[13px] text-muted-foreground">
               <span className="mt-1 size-2 shrink-0 animate-pulse rounded-full bg-accent" />
               <span className="whitespace-pre-wrap">{liveText || "Mochi is thinking…"}</span>
@@ -260,35 +249,21 @@ export function TutorPane({ question }: { question: Question }) {
             </div>
           ))}
 
-          <div className="rounded-xl border border-border bg-surface-2/50 p-4">
-            <div className="flex items-center gap-2">
-              <Mochi variant="peek" size={20} className="text-muted-foreground" />
-              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
-                {ended ? "lesson ended" : level === 0 ? "welcome" : `hint ${level}`}
-              </span>
-            </div>
-            {ended ? (
-              <p data-tutor-card className="mt-3 text-[13px] leading-relaxed text-foreground/90">
-                Great session. You can restart it any time.
-              </p>
-            ) : revealed ? (
-              <RevealedSolution code={question.solution.code.cpp} />
-            ) : turns.length === 0 ? (
-              <p data-tutor-card className="mt-3 text-[13px] leading-relaxed text-foreground/90">
-                {currentHint ?? "Ready when you are. What’s your first thought for this problem?"}
-              </p>
-            ) : null}
-          </div>
+          {ended ? (
+            <p data-tutor-card className="mt-3 text-[13px] leading-relaxed text-foreground/90">
+              Great session. You can restart it any time.
+            </p>
+          ) : revealed ? (
+            <RevealedSolution code={question.solution.code.cpp} />
+          ) : turns.length === 0 ? (
+            <p data-tutor-card className="mt-3 text-[13px] leading-relaxed text-foreground/90">
+              {currentHint ?? "Ready when you are. What’s your first thought for this problem?"}
+            </p>
+          ) : null}
         </div>
 
         <div className="shrink-0 border-t border-border px-3 py-3">
-          {mode === "llm" && engineReady && !gpuAvailable && (
-            <div className="mb-2 rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
-              WebGPU not detected — running on CPU (slow). Enable WebGPU in your browser for fast replies.
-            </div>
-          )}
-
-          {mode === "llm" && engineReady && (
+          {engineReady && (
             <div className="mb-3 flex items-center gap-2">
               <input
                 type="text"
@@ -317,7 +292,7 @@ export function TutorPane({ question }: { question: Question }) {
             <button
               type="button"
               data-tutor-next-hint
-              onClick={() => void nextHint()}
+              onClick={nextHint}
               disabled={ended || level >= MAX_HINT_LEVEL}
               className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
             >
