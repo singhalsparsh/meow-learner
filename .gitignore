@@ -22,6 +22,12 @@ spike/
 coverage/
 *.tsbuildinfo
 
+# working docs & reports (not for deploy)
+/docs/
+/PLAN.md
+/REPORT.md
+/PHASE-2-REPORT.md
+
 # vendored runtime assets (rebuilt by scripts/copy-runtime-assets.ts)
 public/clang/
 public/pyodide/
