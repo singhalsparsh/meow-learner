@@ -78,6 +78,20 @@ export const GlossaryEntrySchema = z
   })
   .strict();
 
+export const LangPairSchema = z
+  .object({
+    c: z.string().optional(),
+    cpp: z.string().optional(),
+  })
+  .strict();
+
+export const HarnessSchema = z
+  .object({
+    raw: LangPairSchema.optional(),
+    leetcode: LangPairSchema.optional(),
+  })
+  .strict();
+
 export const ColdOpenSchema = z
   .object({
     greet: z.string().min(1),
@@ -130,6 +144,7 @@ export const QuestionSchema = z
     ioMode: z.enum(["stdio", "function"]),
     voiceReady: z.boolean().optional(),
     glossary: z.array(GlossaryEntrySchema).optional(),
+    harness: HarnessSchema.optional(),
     estimatedMinutes: z.number().int().min(5).max(90).optional(),
     statement: StatementSchema,
     constraints: z.array(z.string()).min(1),

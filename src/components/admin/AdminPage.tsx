@@ -15,6 +15,10 @@ interface GlossaryEntry {
   term: string;
   plain: string;
 }
+interface HarnessPair {
+  c: string;
+  cpp: string;
+}
 interface QuestionDraft {
   id: string;
   slug: string;
@@ -39,6 +43,7 @@ interface QuestionDraft {
     code: { python: string; c: string; cpp: string };
   };
   tests: TestCase[];
+  harness: { raw: HarnessPair; leetcode: HarnessPair };
   glossary: GlossaryEntry[];
   tutorScript: {
     intro: string;
@@ -77,6 +82,10 @@ function template(): QuestionDraft {
       { input: "3\n1 2 3\n", expected: "6", hidden: false },
       { input: "0\n", expected: "0", hidden: true },
     ],
+    harness: {
+      raw: { c: "", cpp: "" },
+      leetcode: { c: "", cpp: "" },
+    },
     glossary: [{ term: "", plain: "" }],
     tutorScript: {
       intro: "",
@@ -523,6 +532,39 @@ export function AdminPage() {
                 <Field key={lang} label={lang.toUpperCase()}>
                   <textarea value={q.starterCode[lang]} onChange={(e) => set("starterCode", { ...q.starterCode, [lang]: e.target.value })} rows={4} className={FIELD_CLASS} />
                 </Field>
+              ))}
+            </div>
+          </div>
+
+          <div className={CARD_CLASS}>
+            <h2 className="text-sm font-semibold text-foreground">Driver / Wrapper (hidden — inject with {"{{USER_CODE}}"})</h2>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              If set, the compiled program is this wrapper with the student code injected at {"{{USER_CODE}}"}.
+              Leave empty to use the built-in auto driver per mode.
+            </p>
+            <div className="mt-3 space-y-4">
+              {(["raw", "leetcode"] as const).map((mode) => (
+                <div key={mode}>
+                  <p className="text-xs font-medium text-foreground">{mode === "raw" ? "Raw mode" : "LeetCode mode"}</p>
+                  <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {(["cpp", "c"] as const).map((lang) => (
+                      <Field key={lang} label={lang.toUpperCase()}>
+                        <textarea
+                          value={q.harness[mode][lang]}
+                          onChange={(e) =>
+                            set("harness", {
+                              ...q.harness,
+                              [mode]: { ...q.harness[mode], [lang]: e.target.value },
+                            })
+                          }
+                          rows={5}
+                          placeholder={`${lang.toUpperCase()} wrapper template … {{USER_CODE}}`}
+                          className={FIELD_CLASS}
+                        />
+                      </Field>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           </div>

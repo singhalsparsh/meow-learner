@@ -33,6 +33,12 @@ export function prepareSource(lang: Lang, source: string, opts?: PrepareOptions)
       : "#include <stdio.h>\n#include <stdlib.h>\n" + source;
   }
 
+  const harnessSlot = opts?.mode === "leetcode" ? "leetcode" : "raw";
+  const harnessTemplate = opts?.question?.harness?.[harnessSlot]?.[lang];
+  if (harnessTemplate && harnessTemplate.includes("{{USER_CODE}}")) {
+    return harnessTemplate.replace(/\{\{USER_CODE\}\}/g, normalized);
+  }
+
   if (opts?.mode === "leetcode" && opts.question) {
     const driver = buildLeetDriver(opts.question, lang);
     if (driver) normalized = normalized + "\n" + driver;
