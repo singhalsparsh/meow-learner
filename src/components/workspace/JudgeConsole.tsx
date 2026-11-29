@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useJudgeStore } from "@/stores/judge";
 import type { TestOutcome } from "@/lib/runtime/types";
 import { TestTabs, type ConsoleTab } from "./TestTabs";
@@ -159,7 +159,9 @@ function TestResultRow({
 export function JudgeConsole({ totalTests, visibleCount }: JudgeConsoleProps) {
   const status = useJudgeStore((s) => s.status);
   const mode = useJudgeStore((s) => s.mode);
-  const progress = useJudgeStore((s) => s.progress);
+  const progressKind = useJudgeStore((s) => s.progressKind);
+  const loadedBytes = useJudgeStore((s) => s.loadedBytes);
+  const totalBytes = useJudgeStore((s) => s.totalBytes);
   const outcomes = useJudgeStore((s) => s.outcomes);
   const error = useJudgeStore((s) => s.error);
   const totalCompileMs = useJudgeStore((s) => s.totalCompileMs);
@@ -168,7 +170,20 @@ export function JudgeConsole({ totalTests, visibleCount }: JudgeConsoleProps) {
 
   const [tab, setTab] = useState<ConsoleTab>("testcases");
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const safeSelectedIndex = outcomes.length === 0 ? 0 : Math.min(selectedIndex, outcomes.length - 1);
+
+  // Indeterminate "Preparing compiler…" ticker while we have no real byte
+  // progress (download progress is determinate and does not need a ticker).
+  useEffect(() => {
+    if ((status !== "warming" && status !== "compiling") || progressKind === "download") {
+      return;
+    }
+    const timer = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [status, progressKind]);
+
+  const mb = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
 
   const passedCount = useMemo(() => outcomes.filter((o) => o.passed).length, [outcomes]);
 
@@ -201,26 +216,40 @@ export function JudgeConsole({ totalTests, visibleCount }: JudgeConsoleProps) {
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-[13px] font-medium text-foreground">
-                {status === "compiling" ? "Compiling your code" : "Preparing the compiler"}
+                {status === "compiling"
+                  ? "Compiling your code"
+                  : progressKind === "download"
+                    ? "Downloading compiler"
+                    : "Preparing compiler"}
               </div>
               <div className="mt-0.5 text-xs text-muted-foreground">
-                ~21 MB once · cached for offline · runs fully on this device
+                {status === "compiling"
+                  ? "compiled once · cached · runs fully on this device"
+                  : progressKind === "download" && totalBytes > 0
+                    ? `${mb(loadedBytes)} of ${mb(totalBytes)} · once · cached for offline`
+                    : `indeterminate · ${elapsedSec}s · cached for offline`}
               </div>
             </div>
-            <span className="shrink-0 font-mono text-xs text-muted-foreground">
-              {status === "compiling" ? "…" : `${Math.round(progress * 100)}%`}
-            </span>
+            {progressKind === "download" && totalBytes > 0 && (
+              <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                {Math.round((loadedBytes / totalBytes) * 100)}%
+              </span>
+            )}
           </div>
           <div
             className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2"
             role="progressbar"
-            aria-valuenow={status === "compiling" ? undefined : Math.round(progress * 100)}
+            aria-valuenow={progressKind === "download" ? Math.round((loadedBytes / totalBytes) * 100) : undefined}
             aria-valuemin={0}
             aria-valuemax={100}
           >
             <div
-              className={status === "compiling" ? "h-full w-full animate-pulse rounded-full bg-accent/50" : "h-full rounded-full bg-accent transition-[width] duration-150"}
-              style={status === "compiling" ? undefined : { width: `${progress * 100}%` }}
+              className={
+                progressKind === "download"
+                  ? "h-full rounded-full bg-accent transition-[width] duration-150"
+                  : "h-full w-full animate-pulse rounded-full bg-accent/50"
+              }
+              style={progressKind === "download" ? { width: `${((loadedBytes / Math.max(totalBytes, 1)) * 100).toFixed(1)}%` } : undefined}
             />
           </div>
         </div>

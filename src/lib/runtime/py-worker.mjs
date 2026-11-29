@@ -51,9 +51,9 @@ self.onmessage = async (event) => {
 
   if (message.type === "warm") {
     try {
-      self.postMessage({ type: "progress", value: 0.15 });
+      self.postMessage({ type: "progress", kind: "prepare", value: 0.15 });
       await ensurePyodide();
-      self.postMessage({ type: "progress", value: 1 });
+      self.postMessage({ type: "progress", kind: "prepare", value: 1 });
       self.postMessage({ type: "ready" });
     } catch (error) {
       self.postMessage({

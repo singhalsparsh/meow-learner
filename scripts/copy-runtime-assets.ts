@@ -19,6 +19,9 @@ function copyDir(from: string, to: string): void {
 const clangAssets = resolve(root, "node_modules/@live-codes/clang-wasm/assets");
 if (existsSync(clangAssets)) {
   copyDir(clangAssets, resolve(root, "public/clang"));
+  // Defect 2: self-host the toolchain under a pinned, versioned path —
+  // no CDN at runtime, one code path in dev and prod.
+  copyDir(clangAssets, resolve(root, "public/wasm/clang-v0.3.0"));
 } else {
   console.error("missing @live-codes/clang-wasm/assets — run pnpm install first");
   process.exit(1);

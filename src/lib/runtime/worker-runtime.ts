@@ -27,6 +27,13 @@ const WARM_TIMEOUT_MS = 20_000;
 const COMPILE_COLD_TIMEOUT_MS = 30_000;
 const COMPILE_WARM_TIMEOUT_MS = 10_000;
 
+export interface WarmProgress {
+  kind: "download" | "prepare";
+  value?: number;
+  loadedBytes?: number;
+  totalBytes?: number;
+}
+
 interface WorkerSlot {
   worker: Worker | null;
   busy: Promise<unknown> | null;
@@ -68,7 +75,7 @@ function spawn(lang: Lang): Worker {
  * warm-up, and a worker is only ever spawned once per slot — a second request
  * reuses it (no StrictMode/HMR double-spawn).
  */
-export function warmWorker(lang: Lang, onProgress?: (value: number) => void): Promise<void> {
+export function warmWorker(lang: Lang, onProgress?: (progress: WarmProgress) => void): Promise<void> {
   const slot = slotFor(lang);
   if (slot.worker && slot.warm) return slot.warm;
   if (slot.warm) return slot.warm;
@@ -100,9 +107,14 @@ export function warmWorker(lang: Lang, onProgress?: (value: number) => void): Pr
     };
 
     const onMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; value?: number; error?: string };
+      const data = event.data as { type?: string; kind?: "download" | "prepare"; value?: number; loadedBytes?: number; totalBytes?: number; error?: string };
       if (data.type === "progress") {
-        onProgress?.(data.value ?? 0);
+        onProgress?.({
+          kind: data.kind ?? "prepare",
+          value: data.value,
+          loadedBytes: data.loadedBytes,
+          totalBytes: data.totalBytes,
+        });
         return;
       }
       if (data.type === "ready") {

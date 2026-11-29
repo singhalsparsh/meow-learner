@@ -85,8 +85,30 @@ All runs use the same worker; compile+run is one `createCompiler(lang).run(code,
 - The judge caches the toolchain downloads in the Cache API (service worker registered in production builds) so a later offline Run works with cached toolchains.
 - `navigator.connection?.saveData` is honoured: the setup card skips eager download hints and shows the one-time cost plainly.
 
-## Probe artifacts (gitignored)
+## Phase 2 revision — Defects 1 & 2
+
+### Defect 1: compile charged to the run budget
+The worker protocol was split into **compile-once** (`prepare`) and **run-per-test**
+(`run`):
+- `compiledId = hash(lang | source | flags | toolchainVersion)`, cached in worker memory — a repeated Run/Submit on unchanged source compiles zero times.
+- `question.limits.timeMs` now applies to **run only**. Compile has its own budget (30 s cold, 10 s warm); a compile overrun is **CE** ("Compilation timed out after 30s"), never TLE.
+- Each `run` re-instantiates the wasm module (fresh globals/statics/heap per test); re-instantiation is milliseconds.
+- The 20 s wall covers runs only; the console footer reports `compile … · run … · total …` separately.
+- Python uses the identical shape (`prepare` is a no-op there).
+
+### Defect 2: intermittent 0% warm hang (production)
+Root cause (one sentence): *the warm phase had no explicit `ready` handshake and treated progress callbacks as proof of life, so when the Clang worker's asset fetches stalled (silent worker, no error event), the main thread waited forever at 0% with no watchdog and no error surfaced.*
+
+Fixes:
+- **Self-hosted, pinned toolchain**: assets under `public/wasm/clang-v0.3.0/` (no CDN at runtime), loaded from `baseUrl: "/wasm/clang-v0.3.0/"`; cached in the Cache API under `ml.toolchain.clang.v1`; service worker also serves `/wasm/` offline.
+- Explicit `{type:'ready'}` handshake after init; `error`/`messageerror` handlers on the Worker; a 20 s warm watchdog that rejects with the real error text (shown in the setup card).
+- Idempotent spawn (one Worker per language slot, generation counter logged).
+- Two-state progress UI: "Downloading compiler … X MB of Y MB" with a determinate bar when byte progress arrives; "Preparing compiler…" (indeterminate, elapsed seconds) when it doesn't.
+- The compiler path used in the production bundle is the high-level `createCompiler` API (the only one verified reliable under Turbopack); `prepare` performs the compile warm-up with empty stdin so a program blocked on input ends at EOF.
+
+### Probe artifacts (gitignored)
 
 - `spike/judge-probe/server.mjs` — throwaway static host (gzip) used only for measurement.
 - `spike/judge-probe/{py,clang}-probe.worker.mjs` → esbuild bundles → `.bundle.mjs`.
 - `spike/judge-probe/main.mjs`, `run-probe.mjs`, `probe-out.json` — driver + raw output.
+- `spike/verification/*.mjs` — throwaway acceptance drivers (not part of the build).

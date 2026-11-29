@@ -20,6 +20,9 @@ interface JudgeState {
   status: JudgeStatus;
   mode: JudgeMode | null;
   progress: number;
+  progressKind: "download" | "prepare" | null;
+  loadedBytes: number;
+  totalBytes: number;
   outcomes: TestOutcome[];
   error: string | null;
   totalMs: number;
@@ -35,6 +38,9 @@ export const useJudgeStore = create<JudgeState>((set, get) => ({
   status: "idle",
   mode: null,
   progress: 0,
+  progressKind: null,
+  loadedBytes: 0,
+  totalBytes: 0,
   outcomes: [],
   error: null,
   totalMs: 0,
@@ -65,6 +71,9 @@ export const useJudgeStore = create<JudgeState>((set, get) => ({
       status: "warming",
       mode,
       progress: 0,
+      progressKind: null,
+      loadedBytes: 0,
+      totalBytes: 0,
       outcomes: [],
       error: null,
       totalMs: 0,
@@ -73,7 +82,18 @@ export const useJudgeStore = create<JudgeState>((set, get) => ({
     });
 
     try {
-      await warmWorker(lang, (value) => set({ progress: value }));
+      await warmWorker(lang, (progress) => {
+        if (progress.kind === "download") {
+          set({
+            progressKind: "download",
+            loadedBytes: progress.loadedBytes ?? 0,
+            totalBytes: progress.totalBytes ?? 0,
+            progress: progress.totalBytes ? (progress.loadedBytes ?? 0) / progress.totalBytes : 0,
+          });
+        } else {
+          set({ progressKind: "prepare", progress: progress.value ?? 0 });
+        }
+      });
 
       let compileMs = 0;
       let prepared;
@@ -139,6 +159,9 @@ export const useJudgeStore = create<JudgeState>((set, get) => ({
       status: "idle",
       mode: null,
       progress: 0,
+      progressKind: null,
+      loadedBytes: 0,
+      totalBytes: 0,
       outcomes: [],
       error: null,
       totalMs: 0,

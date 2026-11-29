@@ -18,6 +18,7 @@ self.addEventListener("activate", (event) => {
 function isCacheablePath(pathname) {
   return (
     pathname.startsWith("/clang/") ||
+    pathname.startsWith("/wasm/") ||
     pathname.startsWith("/pyodide/") ||
     pathname.startsWith("/_next/")
   );
