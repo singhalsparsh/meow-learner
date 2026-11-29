@@ -121,11 +121,11 @@ function buildLesson(question: Question): LessonSegment[] {
 }
 
 export function GuidedTeacherOverlayHost({ question }: { question: Question }) {
-  const sessionKey = `mow.guided.done.session.${question.slug}`;
+  const storageKey = `mow.guided.done.local.${question.slug}`;
   const [open, setOpen] = useState(() => {
     if (!question.voiceReady) return false;
     try {
-      return window.sessionStorage.getItem(sessionKey) !== "1";
+      return window.localStorage.getItem(storageKey) !== "1";
     } catch {
       return true;
     }
@@ -138,7 +138,7 @@ export function GuidedTeacherOverlayHost({ question }: { question: Question }) {
       question={question}
       onDone={() => {
         try {
-          window.sessionStorage.setItem(sessionKey, "1");
+          window.localStorage.setItem(storageKey, "1");
         } catch { /* ignore */ }
         setOpen(false);
       }}
