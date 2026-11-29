@@ -104,7 +104,7 @@ export function TutorPane({ question }: { question: Question }) {
         ? { verdict: lastOutcome.result.verdict, testId: lastOutcome.testId }
         : null,
     });
-    const prompt = `${SYSTEM_PROMPT}\n\n${context}\n\nStudent: ${text}\nMochi:`;
+    const prompt = `${SYSTEM_PROMPT}\n\nUse the exact problem, tests, and code below — answer regarding THIS problem.\n\n${context}\n\nStudent: ${text}\nMochi:`;
 
     setLiveText("");
     liveRef.current = "";
