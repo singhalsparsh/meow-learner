@@ -1,0 +1,190 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Mochi } from "@/components/mascot/Mochi";
+import type { Question } from "@/lib/content/schema";
+import { matchVoiceCommand } from "@/lib/tutor/voice-commands";
+import { hintCard, nextHintLevel } from "@/lib/tutor/hints";
+import { ensureEngine, EngineUnavailable, type LLMChatMessage } from "@/lib/llm/engine";
+import { useJudgeStore } from "@/stores/judge";
+import { ANON_USER_ID } from "@/lib/local/progress.repo";
+
+function speak(text: string): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof speechSynthesis === "undefined") {
+      window.setTimeout(resolve, Math.min(4000, text.length * 40));
+      return;
+    }
+    try {
+      const utterance = new SpeechSynthesisUtterance(text);
+      const en = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("en"));
+      if (en) utterance.voice = en;
+      utterance.onend = () => resolve();
+      utterance.onerror = () => resolve();
+      speechSynthesis.speak(utterance);
+      window.setTimeout(resolve, Math.max(8000, text.length * 120));
+    } catch {
+      window.setTimeout(resolve, 4000);
+    }
+  });
+}
+
+export function VoiceDock({ question }: { question: Question }) {
+  const [open, setOpen] = useState(true);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [log, setLog] = useState<Array<{ who: "user" | "mochi"; text: string }>>([]);
+  const [level, setLevel] = useState(0);
+  const launch = useJudgeStore((s) => s.launch);
+
+  useEffect(() => {
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.getVoices();
+  }, []);
+
+  const respond = async (text: string): Promise<void> => {
+    if (/^y(es)?$/i.test(text)) {
+      const targetLang = "cpp";
+      const src = question.solution.code[targetLang] ?? "";
+      useJudgeStore.getState().propose({ lang: targetLang, source: src });
+      await say("Reference solution sent to your editor.");
+      return;
+    }
+    const match = matchVoiceCommand(text);
+    if (match.command) {
+      switch (match.command) {
+        case "hint":
+        case "stuck":
+        case "approach": {
+          const next = nextHintLevel(level);
+          setLevel(next);
+          const hint = hintCard(question, next);
+          await say(hint ?? "Try the next step on your own.");
+          return;
+        }
+        case "why":
+          await say("Compare what your program printed with the expected output — the failing visible case tells you which input broke.");
+          return;
+        case "code":
+          await say("Say or type 'yes' to confirm and I'll put the reference solution in your editor.");
+          return;
+        case "run":
+          await launch("run", question, ANON_USER_ID);
+          await say("Running your visible tests now.");
+          return;
+        case "submit":
+          await launch("submit", question, ANON_USER_ID);
+          await say("Submitting all tests now.");
+          return;
+        default: {
+          await say("Got it. Try 'hint', 'run it', or 'done'.");
+          return;
+        }
+      }
+    }
+
+    try {
+      const engine = await ensureEngine();
+      const prompt = `You are Mochi, a concise tutor. Answer in at most 2 short sentences, by voice.\n\nStudent: ${text}\nMochi:`;
+      const reply = await engine.generate(
+        [{ role: "user", content: prompt }] as LLMChatMessage[],
+        { maxTokens: 128, temperature: 0.3, topP: 0.9, stop: [] },
+      );
+      await say(reply.trim().replace(/<think>[\s\S]*?<\/think>/g, ""));
+    } catch (error) {
+      await say(
+        error instanceof EngineUnavailable
+          ? "The model isn't loaded, but I'm here — try 'hint' or 'run it'."
+          : "I had trouble with that — try a command like 'hint'.",
+      );
+    }
+  };
+
+  const say = async (text: string) => {
+    setLog((l) => [...l.slice(-8), { who: "mochi", text }]);
+    setSpeaking(true);
+    try {
+      await speak(text);
+    } finally {
+      setSpeaking(false);
+    }
+  };
+
+  const submit = async () => {
+    const text = input.trim();
+    if (!text || busy) return;
+    setInput("");
+    setBusy(true);
+    setLog((l) => [...l, { who: "user", text }]);
+    try {
+      await respond(text);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm text-foreground shadow-xl"
+      >
+        <Mochi variant="curl" size={22} className="text-accent" /> Mochi
+      </button>
+    );
+  }
+
+  return (
+    <div className="fixed bottom-4 right-4 z-40 flex w-80 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
+      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+        <Mochi variant="curl" size={24} className="text-accent" />
+        <span className="text-sm font-medium text-foreground">Mochi</span>
+        {speaking && (
+          <span className="flex h-4 items-end gap-0.5">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="w-1 rounded-full bg-accent" style={{ animation: `mochi-wave 0.6s ${i * 0.1}s infinite alternate` }} />
+            ))}
+            <style>{`@keyframes mochi-wave { from { height: 3px; } to { height: 14px; } }`}</style>
+          </span>
+        )}
+        <button onClick={() => setOpen(false)} className="ml-auto rounded-md px-2 text-xs text-muted-foreground hover:text-foreground">
+          ✕
+        </button>
+      </div>
+
+      <div className="max-h-64 min-h-24 space-y-2 overflow-y-auto px-3 py-2">
+        {log.length === 0 && (
+          <p className="text-[11px] text-muted-foreground">Ask me anything by voice or text — I'll answer out loud.</p>
+        )}
+        {log.map((entry, i) => (
+          <div
+            key={i}
+            className={
+              "rounded-xl px-2.5 py-1.5 text-[13px] leading-relaxed " +
+              (entry.who === "user" ? "ml-6 bg-surface-2 text-foreground" : "mr-6 border border-border bg-surface text-foreground/90")
+            }
+          >
+            {entry.text}
+          </div>
+        ))}
+      </div>
+
+      <div className="border-t border-border p-2">
+        <div className="flex items-center gap-2">
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void submit();
+            }}
+            placeholder="Write your doubt…"
+            className="min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          />
+          <button onClick={() => void submit()} disabled={busy} className="rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">
+            Ask
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

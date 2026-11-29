@@ -160,7 +160,7 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
     abortRef.current = true;
     cancelSpeech();
     markDelivered(question.slug);
-    beginLive();
+    onDone();
   };
 
   const repeatSegment = async () => {
@@ -478,6 +478,13 @@ export function GuidedTeacherOverlay({ question, onDone }: { question: Question;
                     Ask
                   </button>
                 </form>
+
+                <button
+                  onClick={onDone}
+                  className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-primary-foreground"
+                >
+                  Open the code editor →
+                </button>
 
                 {speaking && (
                   <div className="mt-4 flex h-8 items-end justify-center gap-1">

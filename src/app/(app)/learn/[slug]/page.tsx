@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getQuestionBySlug, listQuestions } from "@/lib/content/load";
 import { ProblemWorkspace } from "@/components/workspace/ProblemWorkspace";
 import { GuidedTeacherOverlayHost } from "@/components/workspace/GuidedTeacherOverlay";
+import { VoiceDock } from "@/components/workspace/VoiceDock";
 
 type Params = Promise<{ slug: string }>;
 
@@ -30,6 +31,7 @@ export default async function ProblemPage({ params }: { params: Params }) {
     <>
       <ProblemWorkspace question={question} index={index} />
       <GuidedTeacherOverlayHost question={question} />
+      <VoiceDock question={question} />
     </>
   );
 }
