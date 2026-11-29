@@ -6,7 +6,7 @@ import { QuestionSchema, type Question } from "./schema";
  * Server-side question loader. Content is build-time static data; we read the
  * JSON files once at module load, validate every file against QuestionSchema,
  * and throw a descriptive error if anything is broken (covers "throw at build
- * time if any file fails validation or two questions share a slug").
+ * time when a file fails validation or two questions share a slug").
  */
 const QUESTIONS_DIR = path.join(process.cwd(), "content", "questions");
 

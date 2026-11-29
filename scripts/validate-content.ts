@@ -1,6 +1,6 @@
 /**
  * Content QA script: validates every content/questions/*.json against the zod
- * contract and prints a summary table. Exits non-zero on any broken file so CI
+ * contract and prints a summary table. Exits non-zero on a broken file so CI
  * fails loudly. Run via `pnpm content:validate`.
  */
 import { listQuestions } from "../src/lib/content/load";
