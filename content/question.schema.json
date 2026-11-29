@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meowlearners.dev/schemas/question.schema.json",
+  "title": "MeowLearnersQuestion",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "id",
+    "slug",
+    "title",
+    "difficulty",
+    "topics",
+    "ioMode",
+    "statement",
+    "constraints",
+    "starterCode",
+    "tests",
+    "hints",
+    "solution",
+    "tutorScript",
+    "limits"
+  ],
+  "properties": {
+    "version": { "type": "integer", "minimum": 1, "description": "Bump on any content change; used as the cache key." },
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "slug": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "title": { "type": "string", "minLength": 3, "maxLength": 80 },
+    "difficulty": { "enum": ["easy", "medium", "hard"] },
+    "topics": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "ioMode": {
+      "enum": ["stdio", "function"],
+      "description": "stdio = user writes a full program reading stdin writing stdout. function = user fills a signature, harness calls it."
+    },
+    "estimatedMinutes": { "type": "integer", "minimum": 5, "maximum": 90 },
+    "statement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["markdown", "examples"],
+      "properties": {
+        "markdown": { "type": "string", "minLength": 40 },
+        "inputFormat": { "type": "string" },
+        "outputFormat": { "type": "string" },
+        "examples": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["input", "output"],
+            "properties": {
+              "input": { "type": "string" },
+              "output": { "type": "string" },
+              "explanation": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "constraints": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "starterCode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["python", "c", "cpp"],
+      "properties": {
+        "python": { "type": "string" },
+        "c": { "type": "string" },
+        "cpp": { "type": "string" }
+      }
+    },
+    "harness": {
+      "type": "object",
+      "description": "Only required when ioMode = function. driverCode wraps the user's function and converts stdin -> args and return value -> stdout.",
+      "additionalProperties": false,
+      "properties": {
+        "python": { "type": "string" },
+        "c": { "type": "string" },
+        "cpp": { "type": "string" }
+      }
+    },
+    "tests": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "input", "expected", "hidden"],
+        "properties": {
+          "id": { "type": "string" },
+          "input": { "type": "string" },
+          "expected": { "type": "string" },
+          "hidden": { "type": "boolean" },
+          "comparator": { "enum": ["exact", "tokens", "float"], "default": "tokens" },
+          "floatTolerance": { "type": "number", "minimum": 0 },
+          "explain": { "type": "string", "description": "Shown by the tutor when this test fails. Write it as a question the tutor asks." }
+        }
+      }
+    },
+    "hints": {
+      "type": "array",
+      "description": "Strict ladder. The router may only advance one level at a time, and level 3 must never contain full code.",
+      "minItems": 3,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["level", "kind", "text"],
+        "properties": {
+          "level": { "enum": [1, 2, 3] },
+          "kind": { "enum": ["nudge", "concept", "sketch", "reveal"] },
+          "text": { "type": "string", "description": "Facts for the model to rephrase. One or two sentences." }
+        }
+      }
+    },
+    "solution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "approachBullets", "commonMistakes", "complexity"],
+      "properties": {
+        "code": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["python", "c", "cpp"],
+          "properties": {
+            "python": { "type": "string" },
+            "c": { "type": "string" },
+            "cpp": { "type": "string" }
+          }
+        },
+        "approachBullets": { "type": "array", "items": { "type": "string" }, "minItems": 2 },
+        "commonMistakes": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "complexity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["time", "space"],
+          "properties": { "time": { "type": "string" }, "space": { "type": "string" } }
+        }
+      }
+    },
+    "tutorScript": {
+      "type": "object",
+      "description": "Deterministic beats the SLM rephrases. Keeps a 1.7B model honest.",
+      "additionalProperties": false,
+      "required": ["intro", "conceptCheck", "wrapUp"],
+      "properties": {
+        "intro": { "type": "string", "description": "Spoken opening: read the gist + one example." },
+        "conceptCheck": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "stallPrompt": { "type": "string", "description": "What to say when the user is silent > 45 s." },
+        "wrapUp": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timeMs"],
+      "properties": {
+        "timeMs": { "type": "integer", "minimum": 1000, "default": 5000 },
+        "memoryMb": { "type": "integer" }
+      }
+    }
+  }
+}

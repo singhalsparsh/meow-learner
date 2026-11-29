@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+.pnp/
+
+# next.js
+.next/
+out/
+
+# env - never commit real secrets; keep .env.example as documentation
+.env*
+!.env.example
+
+# vercel
+.vercel/
+
+# local scratch (phase 0 spikes, scaffolding temp)
+spike/
+
+# misc
+.DS_Store
+*.log
+coverage/
+*.tsbuildinfo
