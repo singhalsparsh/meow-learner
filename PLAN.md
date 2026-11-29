@@ -1,4 +1,4 @@
-# PLAN — Phase 1: Shell, auth, contracts, local cache
+﻿# PLAN — Phase 1: Shell, auth, contracts, local cache
 
 Brief: `docs/01-phase-1-prompt.md`. Locked stack: `docs/00-master-plan.md` §1–2. Content contract: `content/question.schema.json`; reference fixture: `content/questions/two-sum.json` (must not be modified). This revision incorporates the five approved amendments.
 
@@ -65,3 +65,60 @@ Rationale: DB and content contracts land before UI so pages consume validated lo
 - No `any`, no `@ts-ignore`, no dead files, comments explain *why* only; one conventional commit per task.
 - `ensureUser()` trade-off (amendment): webhook route stays production-correct; the lazy `ensureUser()` upsert in push makes local dev work with zero tunnelling. Trade-off: a user who signs in and never pushes has no `users` row locally until first sync; production has two writers (webhook + ensureUser) — accepted, both idempotent upserts keyed on Clerk user id.
 - Amendment 5 licence: tool-name substitutions allowed but each logged in the final report; locked library choices never substituted silently (stop-and-ask).
+
+---
+
+# PLAN — Phase 2 (Part B): in-browser IDE + judge
+
+Brief: `04-phase-2-prompt.md` Part B. Runtime probe (B0) done — decisions in `docs/runtime-numbers.md`. This PLAN is written after the probe per B7.1. Part A (auth fix) is committed separately and gates this work.
+
+## 0. Probe decisions (measured)
+
+- C/C++: `@live-codes/clang-wasm@0.3.0` (7.43 MB compressed; cold compile ~5 s, warm ~3 ms/test; all 6 two-sum tests pass).
+- Python: `pyodide@314.0.8` (12.8 MB core; init ~2.4 s, warm ~2 ms/test).
+- Workers: one runtime per worker (Python worker + Clang worker for both C and C++).
+- Hard kill: `Worker.terminate()` from a main-thread timer (tab never freezes). No SAB/COOP/COEP → Clerk unchanged. TLE costs one re-init (~2.4 s) on next run.
+
+## 1. Tasks (numbered; one conventional commit each)
+
+1. **Runtime types** — `src/lib/runtime/types.ts` (Lang, Verdict, RunRequest, RunResult, TestOutcome), `src/lib/runtime/verdict.ts` (fixed verdict order, pure), `src/lib/runtime/comparator.ts` (exact|tokens|float). Commit `feat(runtime): judge contracts, verdict order, comparator`.
+2. **Dexie v2 + code store** — bump to version 2, add `code` store `[userId+questionId+lang]`, migration preserves existing tables; `src/lib/local/code.repo.ts` (get/set; autosave handled in UI). Commit `feat(local): dexie v2 code store with migration`.
+3. **Workers** — `src/lib/runtime/py-worker.ts`, `src/lib/runtime/clang-worker.ts` (createCompiler('c'|'cpp') per lang), shared `runInWorker` protocol in `src/lib/runtime/worker-runtime.ts`; stdout 64 KB truncation marker; source cap 64 KB enforced. Commit `feat(runtime): pyodide + clang workers`.
+4. **Judge** — `src/lib/runtime/judge.ts`: `judge.runTests(question, lang, source, opts)` sequential, stop after first fail unless `opts.all`, total wall 20 s, per-test progress callback, hidden tests stripped (pass/fail only), TLE via worker terminate + re-init. Commit `feat(runtime): judge orchestration with hard kill`.
+5. **Editor package** — install `@codemirror/*` (lang-python, lang-cpp, view, state, search, commands, language), `src/components/editor/editor.tsx` (line numbers, bracket matching, search, theme tokens, tab 4, no autocomplete, soft wrap off, Ctrl/Cmd+Enter). Commit `feat(editor): codemirror 6 editor`.
+6. **Learn page UI** — `src/components/tutor/JudgePanel.tsx` + toolbar (lang switcher per-question remembered, Run/Submit/Reset, save dot), console with test tabs (Testcase/Hidden), WA expected-vs-actual + show-whitespace, CE diagnostics, TLE line, per-test ms; toolchain setup card (progress, Cache API, saveData skip, retry); Mochi disabled strip; layout ≥1280 split / <1024 stacked. Commit `feat(learn): judge panel, console, toolchain UX`.
+7. **Persistence + attempts** — autosave debounced 600 ms, restore on open, seed from starterCode; on every completed run append an `attempts` row via Dexie (`dirty: true`, short codeHash, lang, verdict, durationMs), never pushed. Commit `feat(learn): autosave + local attempt recording`.
+8. **Boundary allowlist** — `scripts/check-phase-boundary.ts`: allow `codemirror|pyodide|clang` only under `src/components/editor/**` and `src/lib/runtime/**`; keep `web-llm|speechSynthesis|SpeechRecognition` forbidden. Commit `chore(boundary): allow editor/runtime toolchains`.
+9. **Unit tests** — `tests/unit/comparator.test.ts`, `tests/unit/verdict.test.ts`, `tests/unit/judge-hidden.test.ts`, plus Dexie v2 migration test. Commit `test: comparator, verdict, judge-hidden, dexie v2`.
+10. **E2E** — `tests/e2e/run-two-sum.spec.ts` with Playwright; dev-only auth-bypass route enabled only in test mode (documented as the Clerk-testing-token substitute if tokens are unavailable), asserts `6/6 passed` for Python. Commit `test(e2e): run two-sum python via dev auth bypass`.
+11. **Acceptance battery + report** — run B6 criteria, bundle-size diff, `docs/runtime-numbers.md` final, `PHASE-2-REPORT.md`. Commit `docs: phase 2 acceptance report`.
+
+## 2. Key files
+
+- `src/lib/runtime/{types,verdict,comparator,judge,worker-runtime,py-worker,clang-worker}.ts`
+- `src/lib/local/code.repo.ts`, `src/lib/local/dexie.ts` (v2)
+- `src/components/editor/editor.tsx`, `src/components/tutor/JudgePanel.tsx`
+- `src/app/(app)/learn/[slug]/page.tsx` (integrate editor + judge)
+- `scripts/check-phase-boundary.ts`, `tests/unit/*`, `tests/e2e/*`
+
+## 3. Hard rules (carried from brief)
+
+- Do not weaken the Clerk gate; `/learn*` stays protected.
+- No LLM, no voice, no hints, no chat, no sync changes, no D1/edge.
+- Never touch `content/questions/two-sum.json`.
+- Hidden test inputs/expected/stdout must never reach UI/DOM/storage/logs — enforced in the judge.
+- Source ≤ 64 KB (reject with UI message), stdout ≤ 64 KB (truncate with marker).
+
+## 4. Acceptance gate (B6) — verification notes
+
+- B6.1 `pnpm install/typecheck/lint/test/build` green, zero `any`/`@ts-ignore`, `content:validate` still passes.
+- B6.2 route table unchanged (3 `ƒ`); editor lazy-loaded; report initial JS gzip for `/learn/two-sum` ≤ 450 KB before any Run.
+- B6.3 two-sum 6/6 in all three languages with canonical solutions; per-language numbers.
+- B6.4 infinite loop `≤ 6 s` kill, TLE verdict, tab responsive, next Run works.
+- B6.5 broken C++ → CE with `file:line:col` diagnostic; wrong-but-compiling → WA with expected/actual for visible test only.
+- B6.6 hidden tests leak nothing in DOM/IndexedDB after a hidden failure.
+- B6.7 offline Run succeeds with cached toolchain.
+- B6.8 code survives reload per language; Reset restores starter; anon works.
+- B6.9 `check:boundary` passes with allowlist.
+- B6.10 no Phase 1 regression (auth retest, learn list, offline nav, sync 200/401).
+- B6.11 `docs/runtime-numbers.md` filled; README/docs note worker ownership.
