@@ -7,11 +7,10 @@ import type { Question } from "@/lib/content/schema";
 import { hintCard, MAX_HINT_LEVEL, nextHintLevel } from "@/lib/tutor/hints";
 import { route } from "@/lib/tutor/router";
 import { createSession, executeIntent, type TutorSession } from "@/lib/tutor/tools";
-import { assembleContext } from "@/lib/tutor/context";
 import { guardReply, SAFE_CARD } from "@/lib/tutor/leak-guard";
 import { SYSTEM_PROMPT, OUTPUT_LIMITS } from "@/lib/tutor/prompts";
 import { ensureEngine, EngineUnavailable, type EngineProgress, type LLMChatMessage } from "@/lib/llm/engine";
-import { persistMode, requestPersistentStorage, resolveDeviceTier, type TutorMode } from "@/lib/llm/deviceTier";
+import { detectDeviceProfile, persistMode, requestPersistentStorage, resolveDeviceTier, type TutorMode } from "@/lib/llm/deviceTier";
 
 const MODEL_INTENTS = new Set(["chit_chat", "user_asks_concept"]);
 
@@ -29,6 +28,8 @@ export function TutorPane({ question }: { question: Question }) {
   const [liveText, setLiveText] = useState("");
   const [engineError, setEngineError] = useState<string | null>(null);
   const [engineReady, setEngineReady] = useState(false);
+  const [gpuAvailable] = useState(() => detectDeviceProfile().gpu);
+
   const [loadState, setLoadState] = useState<{
     phase: "idle" | "loading";
     progress: number;
@@ -86,14 +87,14 @@ export function TutorPane({ question }: { question: Question }) {
     if (MODEL_INTENTS.has(decision.intent) && mode === "llm") {
       try {
         if (!engineRef.current) engineRef.current = await ensureEngine();
-        const context = assembleContext({
-          question,
-          hintLevel: session.hintLevel,
-          lastTurns: turns.slice(-2),
-          codeExcerpt: "",
-          verdict: null,
-        });
-        const prompt = `${SYSTEM_PROMPT}\n\n${context}\n\nStudent: ${text}\nMochi:`;
+        // Fast path: chat/concept turns don't need the full problem context —
+        // a short persona + last two turns keeps prefill small (much faster
+        // first token).
+        const recent = turns
+          .slice(-2)
+          .map((t) => `${t.role === "user" ? "Student" : "Mochi"}: ${t.content}`)
+          .join("\n");
+        const prompt = `${SYSTEM_PROMPT}\n\n${recent}\nStudent: ${text}\nMochi:`;
         setLiveText("");
         const reply = await engineRef.current.generate(
           [{ role: "user", content: prompt }] as LLMChatMessage[],
@@ -275,6 +276,12 @@ export function TutorPane({ question }: { question: Question }) {
         </div>
 
         <div className="shrink-0 border-t border-border px-3 py-3">
+          {mode === "llm" && !gpuAvailable && (
+            <div className="mb-2 rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
+              WebGPU not detected — running on CPU (slow). Enable WebGPU in your browser for fast replies.
+            </div>
+          )}
+
           {mode === "llm" && (
             <div className="mb-3 flex items-center gap-2">
               <input

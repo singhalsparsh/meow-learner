@@ -10,7 +10,7 @@ Rules:
 - If the student asks for code, steer them toward the next hint instead unless they explicitly confirm they want the full solution.`;
 
 export const OUTPUT_LIMITS = {
-  maxTokens: 120,
+  maxTokens: 90,
   temperature: 0.3,
   topP: 0.9,
   stop: ["\n\n", "Assistant:"],
