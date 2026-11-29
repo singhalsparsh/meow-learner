@@ -166,6 +166,7 @@ export function TutorPane({ question }: { question: Question }) {
   };
 
   const handledSelectionRef = useRef<string | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!tutorSelection || handledSelectionRef.current === tutorSelection) return;
     handledSelectionRef.current = tutorSelection;
@@ -176,7 +177,7 @@ export function TutorPane({ question }: { question: Question }) {
       void respondWithModel(ask).finally(() => setBusy(false));
     }, 0);
     clearTutorSelection();
-  }, [tutorSelection, clearTutorSelection, respondWithModel]);
+  }, [tutorSelection, clearTutorSelection]);
 
   const send = async () => {
     const text = draft.trim();
