@@ -8,6 +8,8 @@ import { VoiceDock } from "@/components/workspace/VoiceDock";
 
 type Params = Promise<{ slug: string }>;
 
+export const instant = false;
+
 export function generateStaticParams() {
   return listQuestions().map((question) => ({ slug: question.slug }));
 }

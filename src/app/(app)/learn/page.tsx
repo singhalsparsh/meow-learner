@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: "Learn",
 };
 
+export const instant = false;
+
 export default async function LearnPage() {
   await headers();
   const questions = await listQuestionsForSite();
