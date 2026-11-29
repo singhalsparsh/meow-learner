@@ -20,11 +20,13 @@ export interface LLMGenerateOptions {
 }
 
 export interface LLMEngine {
-  generate(messages: LLMChatMessage[], options: LLMGenerateOptions): Promise<string>;
+  generate(
+    messages: LLMChatMessage[],
+    options: LLMGenerateOptions,
+    onToken?: (delta: string) => void,
+  ): Promise<string>;
   interrupt(): void;
   unload(): Promise<void>;
-  /** Best-effort tokens/sec of the last measured probe (0 when unknown). */
-  lastTokensPerSec: number;
 }
 
 export class EngineUnavailable extends Error {
@@ -42,7 +44,6 @@ export interface EngineProgress {
 }
 
 const IDLE_UNLOAD_MS = 10 * 60 * 1000;
-const PROBE_PROMPT = "Say the numbers one two three four five six seven eight nine ten.";
 
 let engine: LLMEngine | null = null;
 let enginePromise: Promise<LLMEngine> | null = null;
@@ -159,8 +160,6 @@ async function createEngine(onProgress?: (p: EngineProgress) => void): Promise<L
     },
   );
 
-  let lastTokensPerSec = 0;
-
   const complete = async (messages: LLMChatMessage[], options: LLMGenerateOptions) => {
     const response = await handle.chat.completions.create({
       messages: messages as never,
@@ -172,27 +171,30 @@ async function createEngine(onProgress?: (p: EngineProgress) => void): Promise<L
     return (response.choices?.[0]?.message?.content as string | undefined) ?? "";
   };
 
-  const probe = async () => {
-    try {
-      const started = performance.now();
-      const out = await complete([{ role: "user", content: PROBE_PROMPT }], {
-        maxTokens: 20,
-        temperature: 0.3,
-        topP: 0.9,
-        stop: ["\n\n"],
-      });
-      const tokens = Math.max(1, Math.ceil(out.length / 4));
-      lastTokensPerSec = tokens / ((performance.now() - started) / 1000);
-    } catch {
-      lastTokensPerSec = 0;
-    }
-  };
-
   return {
-    lastTokensPerSec: 0,
-    async generate(messages, options) {
+    async generate(messages, options, onToken) {
       const run = async () => {
-        if (lastTokensPerSec === 0) await probe();
+        if (onToken) {
+          let acc = "";
+          const stream = (await handle.chat.completions.create({
+            messages: messages as never,
+            temperature: options.temperature,
+            top_p: options.topP,
+            max_tokens: options.maxTokens,
+            stop: options.stop,
+            stream: true,
+          } as never)) as unknown as AsyncIterable<{
+            choices?: Array<{ delta?: { content?: string } }>;
+          }>;
+          for await (const chunk of stream) {
+            const delta = chunk.choices?.[0]?.delta?.content ?? "";
+            if (delta) {
+              acc += delta;
+              onToken(delta);
+            }
+          }
+          return acc;
+        }
         return complete(messages, options);
       };
       return withTimeout(

@@ -26,6 +26,7 @@ export function TutorPane({ question }: { question: Question }) {
   const [turns, setTurns] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [liveText, setLiveText] = useState("");
   const [engineError, setEngineError] = useState<string | null>(null);
   const [engineReady, setEngineReady] = useState(false);
   const [loadState, setLoadState] = useState<{
@@ -93,14 +94,18 @@ export function TutorPane({ question }: { question: Question }) {
           verdict: null,
         });
         const prompt = `${SYSTEM_PROMPT}\n\n${context}\n\nStudent: ${text}\nMochi:`;
+        setLiveText("");
         const reply = await engineRef.current.generate(
           [{ role: "user", content: prompt }] as LLMChatMessage[],
           { ...OUTPUT_LIMITS, stop: [...OUTPUT_LIMITS.stop] },
+          (delta) => setLiveText((t) => t + delta),
         );
         const guarded = guardReply(reply, [], revealed);
         pushAssistant(guarded.blocked ? (guarded.safeCard ?? SAFE_CARD) : reply.trim());
+        setLiveText("");
         return;
       } catch (error) {
+        setLiveText("");
         if (error instanceof EngineUnavailable) fallbackStatic();
         // fall through to deterministic tool
       }
@@ -228,9 +233,9 @@ export function TutorPane({ question }: { question: Question }) {
           )}
 
           {busy && mode === "llm" && (
-            <div className="mb-2 flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[13px] text-muted-foreground">
-              <span className="size-2 animate-pulse rounded-full bg-accent" />
-              Mochi is thinking…
+            <div className="mb-2 flex items-start gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-[13px] text-muted-foreground">
+              <span className="mt-1 size-2 shrink-0 animate-pulse rounded-full bg-accent" />
+              <span className="whitespace-pre-wrap">{liveText || "Mochi is thinking…"}</span>
             </div>
           )}
 
@@ -255,16 +260,17 @@ export function TutorPane({ question }: { question: Question }) {
                 {ended ? "lesson ended" : level === 0 ? "welcome" : `hint ${level}`}
               </span>
             </div>
-            {revealed ? (
-              <RevealedSolution code={question.solution.code.cpp} />
-            ) : (
+            {ended ? (
               <p data-tutor-card className="mt-3 text-[13px] leading-relaxed text-foreground/90">
-                {ended
-                  ? "Great session. You can restart it any time."
-                  : (currentHint ??
-                    "Ready when you are. What’s your first thought for this problem?")}
+                Great session. You can restart it any time.
               </p>
-            )}
+            ) : revealed ? (
+              <RevealedSolution code={question.solution.code.cpp} />
+            ) : turns.length === 0 ? (
+              <p data-tutor-card className="mt-3 text-[13px] leading-relaxed text-foreground/90">
+                {currentHint ?? "Ready when you are. What’s your first thought for this problem?"}
+              </p>
+            ) : null}
           </div>
         </div>
 
